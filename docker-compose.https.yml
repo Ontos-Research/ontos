@@ -1,0 +1,48 @@
+# Overlay: HTTPS in front of the console and API, with your certificate (ADR 0092).
+#
+# install.sh applies it when ./tls/tls.crt (the certificate, PEM, with its chain) and ./tls/tls.key
+# (its private key) sit next to it, issued by your internal CA or a public one. Then:
+#   * the proxy answers on DATADEX_HTTPS_PORT (default 443);
+#   * plain HTTP on the control plane's port answers on this host only (install.sh sets
+#     DATADEX_BIND=127.0.0.1);
+#   * the control plane tells browsers to keep to HTTPS (HSTS) and marks its session cookie Secure.
+#
+# The proxy runs as uid 10001, like the Ontos images, on a read-only filesystem with no
+# capabilities beyond the one its binary is stamped with; the certificate and key must be readable
+# by that uid (install.sh sets their owner).
+services:
+  control-plane:
+    environment:
+      DATADEX_HSTS: "1"
+      DATADEX_COOKIE_SECURE: "1"
+      # The proxy below forwards each client's address; the control plane believes it from the
+      # proxy alone (by its service name, whatever address Docker gives it), and from any proxy
+      # .env lists, so sign-in limits and the audit trail name the client, not the proxy.
+      DATADEX_TRUSTED_PROXIES: "https,${DATADEX_TRUSTED_PROXIES:-}"
+
+  https:
+    image: caddy:2.10.2-alpine
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    # The caddy binary carries the bind-low-ports capability in its file attributes; the kernel
+    # refuses to start it unless the container may hold that capability, though it listens on 8443.
+    cap_add: ["NET_BIND_SERVICE"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    environment:
+      XDG_CONFIG_HOME: /tmp/caddy
+      XDG_DATA_HOME: /tmp/caddy
+      ONTOS_HTTPS_HOST: ${ONTOS_HTTPS_HOST:-}
+    ports:
+      - "${DATADEX_HTTPS_PORT:-443}:8443"
+    volumes:
+      # `:ro,z` relabels for SELinux on RHEL (no-op elsewhere).
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - ./tls/tls.crt:/certs/tls.crt:ro,z
+      - ./tls/tls.key:/certs/tls.key:ro,z
+    depends_on:
+      control-plane:
+        condition: service_healthy
+    restart: unless-stopped

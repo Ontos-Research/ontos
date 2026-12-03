@@ -35,8 +35,8 @@ public and signed with [cosign](https://docs.sigstore.dev/); `cosign.pub` is in
 this repo (no registry login needed):
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.46
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.46
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.63
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.63
 ```
 
 **2. Configure and run:**
@@ -57,9 +57,29 @@ http://<this-host>:8080/operator
 ```
 
 The control plane **will not start without a valid license** (`ONTOS_LICENSE`, or a
-file mounted at `/app/license.key`). An admin user + default workspace are seeded
-automatically and a secure agent auto-enrolls — set your workspace LLM key in
-**Settings → Access** if you left it blank.
+file mounted at `/app/license.key`). A default workspace is seeded and a secure agent
+auto-enrolls. Sign-in is on from the first start: `install.sh` prints a one-time link
+for the first owner's account (again any time with
+`docker compose exec control-plane python3 apps/api/main.py setup-link`). Choose the
+workspace's model in **Settings → Assistant** if you left it blank.
+
+## The Ontos assistant (optional)
+
+The console's Chat working as an agent: it reaches your data only through the Door,
+asks you on a card before it sees a withheld figure or column, shows a result's rows
+to you alone, and records what it learns as notes. It works in one workspace.
+
+1. In that workspace, choose the model in **Settings → Assistant**: Claude on Vertex AI
+   (Google Cloud), or Claude with an Anthropic API key (`sk-ant-api…`).
+2. In `.env`, name the workspace by its id, slug or name:
+   `ONTOS_ASSISTANT_WORKSPACE=default`
+3. Run `./install.sh --update`.
+
+That starts one more container, `assistant`, from the control plane's image: it holds
+none of the control plane's secrets, publishes no port, and calls the model the
+workspace chose. If it does not appear in Chat, `docker compose logs assistant` says
+why in plain words. After changing the model in Settings → Assistant, run
+`./install.sh --update` again. Blank the line to turn it off.
 
 ## Connecting your data
 
@@ -109,9 +129,14 @@ Check the current state any time: `curl http://<host>:8080/api/v1/license`.
 ## Update
 
 ```bash
-# bump ONTOS_VERSION in .env when a new release is announced, then:
+git pull                   # the current install.sh and compose files (your .env is untouched)
+# set ONTOS_VERSION in .env to the new release (0.1.63), then:
 ./install.sh --update      # pulls new images, recreates, keeps your data
 ```
+
+`install.sh --update` adds any setting a newer version needs to `.env` (it generates
+them) and keeps everything else. Coming from a version before 0.1.60: sign-in is now
+required, and the first owner's account is made from the one-time link above.
 
 ## Manage
 

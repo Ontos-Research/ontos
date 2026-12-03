@@ -1,1 +1,7 @@
 .env
+.env.bak*
+google_service_account.json
+claude_code_oauth_token
+tls/
+backups/
+docker-compose.override.yml

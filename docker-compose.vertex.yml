@@ -1,0 +1,17 @@
+# Optional Google service account key for Claude on Google Cloud Vertex AI.
+#
+# install.sh includes this overlay only when ./google_service_account.json exists next to it. The
+# file is the key JSON Google issues for a service account with the Vertex AI User role
+# (roles/aiplatform.user), mode 600. The control plane reads it as its Application Default
+# Credentials; a key pasted in Settings → Assistant instead overrides it for that workspace.
+
+services:
+  control-plane:
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google_service_account
+    secrets:
+      - google_service_account
+
+secrets:
+  google_service_account:
+    file: ./google_service_account.json

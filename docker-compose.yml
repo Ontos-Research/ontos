@@ -7,7 +7,11 @@ name: ontos
 
 services:
   postgres:
-    image: postgres:16
+    # pgvector/pgvector:pg16 == the official postgres:16 image + the pgvector extension
+    # (Company Brain M2.4 / DAT-62). Drop-in: same PG16, the control plane runs
+    # `CREATE EXTENSION IF NOT EXISTS vector` on boot and degrades to brute-force cosine
+    # if a deployment pins plain postgres:16.
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: datadex
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -28,10 +32,19 @@ services:
     environment:
       DATABASE_URL: postgresql://datadex:${POSTGRES_PASSWORD}@postgres:5432/datadex
       DATADEX_SECRETS_KEY: ${DATADEX_SECRETS_KEY:?set DATADEX_SECRETS_KEY in .env}
+      # The in-house MCP gateway's secret (ADR 0096): the assistant's gateway runs inside the control
+      # plane and carries it; nothing outside does. install.sh generates it. AI clients never use it:
+      # they connect through the remote MCP door with an AI-client key.
+      DATADEX_GATEWAY_TOKEN: ${DATADEX_GATEWAY_TOKEN:?set DATADEX_GATEWAY_TOKEN in .env (install.sh generates it)}
       PORT: "8080"
+      # HSTS (ADR 0092): set to 1 when HTTPS ends in front of Ontos, at your load balancer or with the
+      # HTTPS overlay (docker-compose.https.yml sets it).
+      DATADEX_HSTS: ${DATADEX_HSTS:-}
       # License key (Ed25519). The control plane refuses to start without a valid,
       # current one. Issued by Ontos Research; also mountable at /app/license.key.
       ONTOS_LICENSE: ${ONTOS_LICENSE:-}
+      # Where Settings › Feedback's "Send to Ontos" email is addressed. No default: unset, the console says so.
+      ONTOS_SUPPORT_EMAIL: ${ONTOS_SUPPORT_EMAIL:-}
       # LLM base-URL overrides (deployment-level). Blank => provider public API.
       # Point these at an in-network / in-region OpenAI-compatible endpoint if
       # egress to the public API is blocked from this host.
@@ -49,10 +62,10 @@ services:
       # interception, also set ONTOS_CA_BUNDLE (see docker-compose.proxy.yml).
       HTTP_PROXY: ${HTTP_PROXY:-}
       HTTPS_PROXY: ${HTTPS_PROXY:-}
-      NO_PROXY: "localhost,127.0.0.1,postgres,control-plane,secure-agent,${NO_PROXY:-}"
+      NO_PROXY: "localhost,127.0.0.1,postgres,control-plane,secure-agent,assistant,${NO_PROXY:-}"
       http_proxy: ${HTTP_PROXY:-}
       https_proxy: ${HTTPS_PROXY:-}
-      no_proxy: "localhost,127.0.0.1,postgres,control-plane,secure-agent,${NO_PROXY:-}"
+      no_proxy: "localhost,127.0.0.1,postgres,control-plane,secure-agent,assistant,${NO_PROXY:-}"
       # MITM-proxy escape hatch. When a TLS-intercepting proxy's CA is malformed
       # in a way modern OpenSSL rejects (e.g. missing the Authority Key Identifier
       # — which no CA bundle can fix), set ONTOS_TLS_SKIP_VERIFY=1 in .env to skip
@@ -61,11 +74,62 @@ services:
       # the TLS; leave unset for normal verification. (Note: PYTHONHTTPSVERIFY is a
       # no-op on Python 3.13, which is why this goes through sitecustomize instead.)
       ONTOS_TLS_SKIP_VERIFY: ${ONTOS_TLS_SKIP_VERIFY:-}
+      # Sign-in and access (ADR 0067; README "Configuration reference"). Blank is the same as unset.
+      # The packaged stack requires sign-in from its first start (ROADMAP ruling 61): DATADEX_AUTH=off
+      # holds only with DATADEX_ALLOW_SIGN_IN_OFF=1 as well, and the first owner signs up from the
+      # one-time link `docker compose exec control-plane python3 apps/api/main.py setup-link` prints.
+      DATADEX_PACKAGED: "1"
+      DATADEX_AUTH: ${DATADEX_AUTH:-}
+      DATADEX_ALLOW_SIGN_IN_OFF: ${DATADEX_ALLOW_SIGN_IN_OFF:-}
+      # With the gateway token set, a person named in a header is believed only from the gateway
+      # (ADR 0096). A test box with sign-in off that wants the console's person picker sets this to 0.
+      DATADEX_STRICT_IDENTITY: ${DATADEX_STRICT_IDENTITY:-}
+      DATADEX_SESSION_IDLE_HOURS: ${DATADEX_SESSION_IDLE_HOURS:-}
+      DATADEX_SESSION_MAX_DAYS: ${DATADEX_SESSION_MAX_DAYS:-}
+      DATADEX_TRUSTED_PROXIES: ${DATADEX_TRUSTED_PROXIES:-}
+      DATADEX_PUBLIC_URL: ${DATADEX_PUBLIC_URL:-}
+      DATADEX_OPEN_SIGNUP: ${DATADEX_OPEN_SIGNUP:-}
+      DATADEX_COOKIE_SECURE: ${DATADEX_COOKIE_SECURE:-}
+      DATADEX_ALLOWED_ORIGINS: ${DATADEX_ALLOWED_ORIGINS:-}
+      DATADEX_ACCESS_CODES: ${DATADEX_ACCESS_CODES:-}
+      # A model and embeddings inside the network (docs/distribution-and-licensing.md, on-prem):
+      # the defaults are the control plane's own, since a blank would replace them.
+      DATADEX_LLM_PROVIDER: ${DATADEX_LLM_PROVIDER:-}
+      DATADEX_CUSTOM_LLM_URL: ${DATADEX_CUSTOM_LLM_URL:-}
+      DATADEX_OLLAMA_URL: ${DATADEX_OLLAMA_URL:-http://127.0.0.1:11434/v1/chat/completions}
+      DATADEX_EMBEDDING_PROVIDER: ${DATADEX_EMBEDDING_PROVIDER:-}
+      DATADEX_EMBEDDING_URL: ${DATADEX_EMBEDDING_URL:-}
+      DATADEX_EMBEDDING_MODEL: ${DATADEX_EMBEDDING_MODEL:-text-embedding-3-small}
+      DATADEX_EMBEDDING_DIM: ${DATADEX_EMBEDDING_DIM:-1536}
+      # The only model providers and hosts any workspace may use (ROADMAP ruling 61 item 5; blank: any).
+      DATADEX_MODEL_PROVIDERS: ${DATADEX_MODEL_PROVIDERS:-}
+      DATADEX_MODEL_HOSTS: ${DATADEX_MODEL_HOSTS:-}
+      # The providers you vouch run inside your network: only their models read a column classified
+      # Restricted or above (ROADMAP ruling 62 item 6, ADR 0093; blank: none is local).
+      DATADEX_LOCAL_MODEL_PROVIDERS: ${DATADEX_LOCAL_MODEL_PROVIDERS:-}
+      # Claude on Google Cloud Vertex AI (Settings → Assistant → "Claude on Vertex AI"): the variables
+      # Claude Code's own Vertex mode reads. Blank project = the one the credentials name; blank
+      # region = global. Credentials: docker-compose.vertex.yml, or a key pasted in the console.
+      ANTHROPIC_VERTEX_PROJECT_ID: ${ANTHROPIC_VERTEX_PROJECT_ID:-}
+      CLOUD_ML_REGION: ${CLOUD_ML_REGION:-}
+      DATADEX_VERTEX_BASE_URL: ${DATADEX_VERTEX_BASE_URL:-}
+      # The audit trail (README "The audit trail for your security team"; ADR 0041): how long it is
+      # kept (blank keeps everything; a new install's .env says 400) and where it streams.
+      DATADEX_AUDIT_RETENTION_DAYS: ${DATADEX_AUDIT_RETENTION_DAYS:-}
+      DATADEX_AUDIT_SYSLOG_URL: ${DATADEX_AUDIT_SYSLOG_URL:-}
+      DATADEX_AUDIT_SYSLOG_CA_FILE: ${DATADEX_AUDIT_SYSLOG_CA_FILE:-}
+      DATADEX_AUDIT_SYSLOG_CERT_FILE: ${DATADEX_AUDIT_SYSLOG_CERT_FILE:-}
+      DATADEX_AUDIT_SYSLOG_KEY_FILE: ${DATADEX_AUDIT_SYSLOG_KEY_FILE:-}
+      DATADEX_AUDIT_WEBHOOK_URL: ${DATADEX_AUDIT_WEBHOOK_URL:-}
+      DATADEX_AUDIT_WEBHOOK_SECRET: ${DATADEX_AUDIT_WEBHOOK_SECRET:-}
+      DATADEX_AUDIT_WEBHOOK_CA_FILE: ${DATADEX_AUDIT_WEBHOOK_CA_FILE:-}
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "${DATADEX_PORT:-8080}:8080"
+      # DATADEX_BIND=127.0.0.1 keeps plain HTTP on this host only, for the HTTPS overlay or your own
+      # load balancer in front (ADR 0092); the default answers on every address, as before.
+      - "${DATADEX_BIND:-0.0.0.0}:${DATADEX_PORT:-8080}:8080"
     volumes:
       - seed:/shared
       # Auto-imported at Python startup; only acts when ONTOS_TLS_SKIP_VERIFY is set.
@@ -92,10 +156,10 @@ services:
       # (docker-compose.proxy.yml) — that adds REQUESTS_CA_BUNDLE, which the cloud connectors need.
       HTTP_PROXY: ${HTTP_PROXY:-}
       HTTPS_PROXY: ${HTTPS_PROXY:-}
-      NO_PROXY: "localhost,127.0.0.1,postgres,control-plane,secure-agent,${NO_PROXY:-}"
+      NO_PROXY: "localhost,127.0.0.1,postgres,control-plane,secure-agent,assistant,${NO_PROXY:-}"
       http_proxy: ${HTTP_PROXY:-}
       https_proxy: ${HTTPS_PROXY:-}
-      no_proxy: "localhost,127.0.0.1,postgres,control-plane,secure-agent,${NO_PROXY:-}"
+      no_proxy: "localhost,127.0.0.1,postgres,control-plane,secure-agent,assistant,${NO_PROXY:-}"
       # MITM-proxy escape hatch (see the control plane note). The sitecustomize mount below
       # acts on this and — unlike the stdlib-only patch — also relaxes urllib3/requests so the
       # cloud connectors' TLS is covered. Prefer ONTOS_CA_BUNDLE; this is the last resort.

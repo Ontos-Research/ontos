@@ -1,0 +1,15 @@
+# Optional Claude Code subscription token mount.
+#
+# install.sh includes this overlay only when ./claude_code_oauth_token exists next to it.
+# The file should contain a token produced by `claude setup-token`, with mode 600.
+
+services:
+  control-plane:
+    environment:
+      CLAUDE_CODE_OAUTH_TOKEN_FILE: /run/secrets/claude_code_oauth_token
+    secrets:
+      - claude_code_oauth_token
+
+secrets:
+  claude_code_oauth_token:
+    file: ./claude_code_oauth_token

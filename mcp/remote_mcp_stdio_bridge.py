@@ -1,3 +1,6 @@
+"""The stdio bridge an AI client (Claude Code, Codex) uses to reach Ontos: it carries each MCP
+message to the remote MCP door with the client's AI-client key (ADR 0096), and nothing else. Set
+DATADEX_REMOTE_MCP_URL (the door, <ontos>/api/v1/mcp) and DATADEX_REMOTE_MCP_API_KEY (the key)."""
 import json
 import os
 import sys
@@ -12,8 +15,21 @@ def remote_mcp_url() -> str:
     return os.environ.get("DATADEX_REMOTE_MCP_URL") or DEFAULT_REMOTE_MCP_URL
 
 
+# Where a developer keeps their own AI-client key when the company's managed MCP file starts the
+# bridge for everyone (deploy/README.md › The install kit): one key per person, mode 600.
+DEFAULT_KEY_FILE = os.path.join(os.path.expanduser("~"), ".config", "ontos", "ai-client-key")
+
+
 def remote_mcp_api_key() -> str:
-    return os.environ.get("DATADEX_REMOTE_MCP_API_KEY") or os.environ.get("DATADEX_API_KEY") or ""
+    key = os.environ.get("DATADEX_REMOTE_MCP_API_KEY") or os.environ.get("DATADEX_API_KEY") or ""
+    if key:
+        return key
+    path = os.environ.get("DATADEX_REMOTE_MCP_API_KEY_FILE") or DEFAULT_KEY_FILE
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
 
 
 def send(message: Dict[str, Any]) -> None:
@@ -28,7 +44,8 @@ def error_response(request_id: Any, code: int, message: str) -> Dict[str, Any]:
 def call_remote_mcp(message: Dict[str, Any]) -> Dict[str, Any]:
     api_key = remote_mcp_api_key()
     if not api_key:
-        return error_response(message.get("id"), -32001, "Missing DATADEX_REMOTE_MCP_API_KEY")
+        return error_response(message.get("id"), -32001, "Missing DATADEX_REMOTE_MCP_API_KEY (or the key file "
+                              "~/.config/ontos/ai-client-key, or DATADEX_REMOTE_MCP_API_KEY_FILE)")
 
     payload = json.dumps(message).encode("utf-8")
     req = request.Request(
@@ -41,7 +58,9 @@ def call_remote_mcp(message: Dict[str, Any]) -> Dict[str, Any]:
         method="POST",
     )
     try:
-        with request.urlopen(req, timeout=20) as response:
+        # Long enough for a build run's wrappers at their longest (600 s each, ADR 0097) and the agent's
+        # margin; DATADEX_REMOTE_MCP_TIMEOUT changes it.
+        with request.urlopen(req, timeout=float(os.environ.get("DATADEX_REMOTE_MCP_TIMEOUT") or 900)) as response:
             return json.loads(response.read().decode("utf-8"))
     except error.HTTPError as exc:
         body = exc.read().decode("utf-8")
