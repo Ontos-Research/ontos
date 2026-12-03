@@ -35,8 +35,8 @@ public and signed with [cosign](https://docs.sigstore.dev/); `cosign.pub` is in
 this repo (no registry login needed):
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.64
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.64
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.65
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.65
 ```
 
 **2. Configure and run:**
@@ -134,9 +134,13 @@ Check the current state any time: `curl http://<host>:8080/api/v1/license`.
 
 ```bash
 git pull                   # the current install.sh and compose files (your .env is untouched)
-# set ONTOS_VERSION in .env to the new release (0.1.64), then:
+# set ONTOS_VERSION in .env to the new release (0.1.65), then:
 ./install.sh --update      # pulls new images, recreates, keeps your data
 ```
+
+From 0.1.65 the assistant's chats are kept across updates. They were not before: the update
+*to* 0.1.65 from an older release starts the assistant with no earlier chats (what those chats
+recorded on the Learned page and the Trail is unaffected).
 
 `install.sh --update` adds any setting a newer version needs to `.env` (it generates
 them) and keeps everything else. Coming from a version before 0.1.60: sign-in is now
