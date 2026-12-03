@@ -35,8 +35,8 @@ public and signed with [cosign](https://docs.sigstore.dev/); `cosign.pub` is in
 this repo (no registry login needed):
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.63
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.63
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.64
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.64
 ```
 
 **2. Configure and run:**
@@ -77,9 +77,13 @@ to you alone, and records what it learns as notes. It works in one workspace.
 
 That starts one more container, `assistant`, from the control plane's image: it holds
 none of the control plane's secrets, publishes no port, and calls the model the
-workspace chose. If it does not appear in Chat, `docker compose logs assistant` says
-why in plain words. After changing the model in Settings → Assistant, run
-`./install.sh --update` again. Blank the line to turn it off.
+workspace chose. If it is off, the Chat says why in a line above the earlier chat, and
+`./install.sh --logs assistant` shows the same in its log. After changing the model in
+Settings → Assistant, run `./install.sh --update` again. Blank the line to turn it off.
+
+The assistant follows the install's own model routing. With `DATADEX_LLM_PROVIDER` set in
+`.env`, it uses that provider, or stays off and says so where that is not Claude on
+Vertex AI or Claude with an Anthropic API key (a local model, for example).
 
 ## Connecting your data
 
@@ -130,7 +134,7 @@ Check the current state any time: `curl http://<host>:8080/api/v1/license`.
 
 ```bash
 git pull                   # the current install.sh and compose files (your .env is untouched)
-# set ONTOS_VERSION in .env to the new release (0.1.63), then:
+# set ONTOS_VERSION in .env to the new release (0.1.64), then:
 ./install.sh --update      # pulls new images, recreates, keeps your data
 ```
 

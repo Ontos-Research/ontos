@@ -21,6 +21,7 @@
 #   --support-bundle [--with-names] [--to DIR]
 #                              one file to email Ontos's support: counts, kinds and timings, never a
 #                              value, SQL, question or answer (README "The support bundle")
+#   --logs [SERVICE]           the last lines a service logged (assistant, control-plane, secure-agent, postgres)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +32,7 @@ warn() { printf '\033[1;33m[ontos]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[ontos]\033[0m %s\n' "$*" >&2; exit 1; }
 
 MODE=""; UPDATE=0; SKIP_PREFLIGHT=0; BUILD_FLAG="--build"; FORCE_RECREATE=""
-TASK=""; RESTORE_FILE=""; BACKUP_DIR=""; ASSUME_YES=0; SUPPORT_NAMES=""
+TASK=""; RESTORE_FILE=""; BACKUP_DIR=""; ASSUME_YES=0; SUPPORT_NAMES=""; LOG_SERVICE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --offline)  MODE=offline ;;
@@ -44,10 +45,11 @@ while [ $# -gt 0 ]; do
     --restore)    TASK=restore; RESTORE_FILE="${2:-}"; [ -n "$RESTORE_FILE" ] || die "--restore needs the backup file: ./install.sh --restore backups/ontos-backup-<time>.tar"; shift ;;
     --rotate-key) TASK=rotate-key ;;
     --support-bundle) TASK=support-bundle ;;
+    --logs)       TASK=logs; case "${2:-}" in ""|--*) ;; *) LOG_SERVICE="$2"; shift ;; esac ;;
     --with-names) SUPPORT_NAMES="--with-names" ;;
     --to)         BACKUP_DIR="${2:-}"; [ -n "$BACKUP_DIR" ] || die "--to needs a folder for the file it writes."; shift ;;
     --yes)        ASSUME_YES=1 ;;
-    -h|--help) sed -n '2,23p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "Unknown argument: $1" ;;
   esac
   shift
@@ -211,7 +213,7 @@ if [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
   if [ -f google_service_account.json ]; then
     FILES="$FILES -f docker-compose.assistant-vertex.yml"
   fi
-  log "Ontos assistant on for workspace '${ONTOS_ASSISTANT_WORKSPACE}' (its log: docker compose logs assistant)."
+  log "Ontos assistant on for workspace '${ONTOS_ASSISTANT_WORKSPACE}' (its log: ./install.sh --logs assistant)."
 fi
 
 # --- 3d''. HTTPS in front of the console, with your certificate (ADR 0092) ------------
@@ -582,6 +584,12 @@ if [ -n "$TASK" ]; then
 EOF
       ;;
     restore) restore_from "$RESTORE_FILE" ;;
+    # A plain "docker compose logs" reads the base file only and knows no service an overlay adds (the assistant):
+    # this names the same files the install runs with.
+    logs)
+      case "$LOG_SERVICE" in ""|*[!a-z0-9-]*) [ -z "$LOG_SERVICE" ] || die "--logs takes a service's name: assistant, control-plane, secure-agent or postgres." ;; esac
+      $COMPOSE $FILES logs --tail "${ONTOS_LOG_LINES:-100}" $LOG_SERVICE
+      ;;
     rotate-key) rotate_key ;;
     support-bundle)
       out="$(support_bundle_now)"
