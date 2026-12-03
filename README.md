@@ -35,8 +35,8 @@ public and signed with [cosign](https://docs.sigstore.dev/); `cosign.pub` is in
 this repo (no registry login needed):
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.65
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.65
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.66
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.66
 ```
 
 **2. Configure and run:**
@@ -134,9 +134,18 @@ Check the current state any time: `curl http://<host>:8080/api/v1/license`.
 
 ```bash
 git pull                   # the current install.sh and compose files (your .env is untouched)
-# set ONTOS_VERSION in .env to the new release (0.1.65), then:
+# set ONTOS_VERSION in .env to the new release (0.1.66), then:
 ./install.sh --update      # pulls new images, recreates, keeps your data
 ```
+
+New in 0.1.66, all off until someone switches them on:
+
+- A rule on the Learned page can carry the exact condition a person stated. Once a person
+  confirms it, the assistant can filter by it through the Door, even on closed columns,
+  without seeing the condition's values.
+- On the Door page a workspace owner can open a dataset's stored procedures or query
+  history to the hosted model, per dataset and per kind. A value compared with a classified
+  column stays withheld.
 
 From 0.1.65 the assistant's chats are kept across updates. They were not before: the update
 *to* 0.1.65 from an older release starts the assistant with no earlier chats (what those chats
