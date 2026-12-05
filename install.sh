@@ -835,8 +835,15 @@ fi
 
 # --- 6. Start ----------------------------------------------------------------
 log "Starting the stack…"
+# A start that fails says why (6 Dec 2026, the first real install): the engine's own last line names only the container
+# that isn't healthy, so the control plane's last lines are shown with it, and the one command that reads more.
 # shellcheck disable=SC2086
-$COMPOSE $FILES up -d $FORCE_RECREATE
+if ! $COMPOSE $FILES up -d $FORCE_RECREATE; then
+  warn "Terazu did not start. The control plane's last lines:"
+  # shellcheck disable=SC2086
+  $COMPOSE $FILES logs --no-log-prefix --tail 12 control-plane 2>&1 | sed 's/^/    /' >&2 || true
+  die "Nothing was removed. Read more with ./install.sh --logs control-plane, and run ./install.sh --update to try again."
+fi
 
 # --- 7. Wait for health -----------------------------------------------------
 url="http://127.0.0.1:${DATADEX_PORT:-8080}/health"
