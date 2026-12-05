@@ -428,9 +428,9 @@ install uses. Use those. A plain `docker compose` reads only `docker-compose.yml
 the assistant's container. On a fresh install with no HTTPS, proxy CA or Google key file, they are:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.assistant.yml ps
+./install.sh --status      # what runs, the assistant's container included
 docker compose -f docker-compose.yml -f docker-compose.assistant.yml logs -f control-plane
-docker compose -f docker-compose.yml -f docker-compose.assistant.yml down      # stop (keeps data)
+./install.sh --stop        # stop (keeps data); start again with ./install.sh --update
 docker compose -f docker-compose.yml -f docker-compose.assistant.yml down -v   # stop and wipe all data
 ```
 

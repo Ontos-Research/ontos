@@ -24,6 +24,8 @@
 #   --logs [SERVICE]           the last lines a service logged (assistant, control-plane, secure-agent, postgres)
 #   --sample                   load Meridian Retail, a made-up sample company, to try the assistant on (asks nothing)
 #   --sample-remove            take the sample company away again (docs/guides/the-sample-company.md)
+#   --status                   what runs: every container of this install, the assistant's included
+#   --stop                     stop the install and keep every byte of its data (start again: ./install.sh --update)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,7 +55,9 @@ while [ $# -gt 0 ]; do
     --yes)        ASSUME_YES=1 ;;
     --sample)        TASK=sample ;;
     --sample-remove) TASK=sample-remove ;;
-    -h|--help) sed -n '2,26p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --status)        TASK=status ;;
+    --stop)          TASK=stop ;;
+    -h|--help) sed -n '2,28p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "Unknown argument: $1" ;;
   esac
   shift
@@ -152,6 +156,13 @@ if [ "$UPDATE" -eq 1 ]; then
   [ -f .env ] || die "--update needs an existing .env — run ./install.sh first."
   set -a; . ./.env; set +a
   log "Reusing existing .env (data volume preserved)."
+  # --update keeps the version .env names. A kit pulled since may name a newer one: said, with the one line to change,
+  # never changed here (an install moves to another version only when its operator says so).
+  _kit_version=""
+  [ -f .env.example ] && _kit_version="$(sed -n 's/^ONTOS_VERSION=//p' .env.example 2>/dev/null | head -n 1 || true)"
+  if [ -n "$_kit_version" ] && [ -n "${ONTOS_VERSION:-}" ] && [ "$_kit_version" != "$ONTOS_VERSION" ]; then
+    warn "This kit names version $_kit_version and this install's .env pins $ONTOS_VERSION: the update keeps $ONTOS_VERSION. To move to $_kit_version, set ONTOS_VERSION=$_kit_version in .env and run ./install.sh --update again."
+  fi
 elif [ -f .env ]; then
   log ".env exists — reusing it (delete it to reconfigure)."
   set -a; . ./.env; set +a
@@ -350,6 +361,11 @@ if [ -z "${ONTOS_LICENSE:-}" ] && [ -f license.key ]; then
   ONTOS_LICENSE="$(tr -d ' \r\n' < license.key)"
   env_set ONTOS_LICENSE "$ONTOS_LICENSE"
   log "License read from ./license.key into .env."
+fi
+# A key already in .env stays: ./license.key is read only while .env holds none. When the two differ (a renewed key
+# saved in the file), that is said, with what to do, instead of the new key being ignored without a word.
+if [ -n "${ONTOS_LICENSE:-}" ] && [ -f license.key ] && [ "$(tr -d ' \r\n' < license.key)" != "$ONTOS_LICENSE" ]; then
+  warn "./license.key holds another key than .env, and .env's is the one in use. To use the file's key, blank ONTOS_LICENSE= in .env and run ./install.sh --update."
 fi
 # Still none, and a person installing at a terminal: asked for, hidden as it is typed, its shape checked; blank starts
 # the trial. Never on --update or a maintenance task, and never without a terminal: those go on without a key.
@@ -714,6 +730,12 @@ EOF
       ;;
     rotate-key) rotate_key ;;
     sample) sample_company load ;;
+    # The same files the install runs with, so the assistant's container (an overlay) is seen and stopped too.
+    status) $COMPOSE $FILES ps ;;
+    stop)
+      $COMPOSE $FILES down
+      log "Stopped. Every byte of data is kept. Start it again with ./install.sh --update."
+      ;;
     sample-remove) sample_company remove ;;
     support-bundle)
       out="$(support_bundle_now)"
@@ -955,10 +977,10 @@ fi
 cat <<EOF
 
   Manage:
-     $COMPOSE $FILES ps
+     ./install.sh --status      # what runs (the same as: $COMPOSE $FILES ps)
      $COMPOSE $FILES logs -f control-plane
      ./install.sh --update      # after dropping in a newer bundle / pulling new source
-     $COMPOSE $FILES down       # stop (keeps data)
+     ./install.sh --stop        # stop (keeps data)
      $COMPOSE $FILES down -v    # stop and wipe all data
 
 EOF

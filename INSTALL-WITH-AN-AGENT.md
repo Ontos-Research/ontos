@@ -12,7 +12,8 @@ console in the browser. Some file names and settings keep its earlier name, `ont
 1. **No key ever passes through this chat.** Never ask the person to paste a license key, an API key
    or a password to you, and never print one. Keys go into files the person writes themselves.
 2. **Never read `.env`, `license.key` or `model.key`.** You may check that a file exists and is not
-   empty. Do not open, print, search or summarise them.
+   empty. Do not open, print, search or summarise them. One command in this file touches `.env`: in
+   "Updating an install" it changes the version line and shows nothing of the file.
 3. **Run only the commands in this file.** No `sudo`. No edits to `install.sh` or the compose files.
    Nothing that removes data: no `docker compose down -v`, no `docker volume rm`, no `prune`.
 4. **Keep it on this machine.** No tunnels, port forwards or firewall changes. Do not make the
@@ -32,9 +33,10 @@ curl --version | head -1
 df -h . | tail -1
 ```
 
-- **Linux** with Docker Engine and the compose plugin: go on.
-- **macOS** with Docker Desktop running: go on.
-- **Windows**: only inside WSL2 with Docker Desktop's WSL integration on. Otherwise stop and say so.
+- `uname -s` prints `Linux` and `uname -m` prints `x86_64` (an Intel or AMD machine; Linux inside Windows, WSL2,
+  counts), with Docker Engine and the compose plugin: go on.
+- Anything else (macOS, or a machine where `uname -m` prints `arm64` or `aarch64`): stop. Tell the person this
+  release runs on Intel and AMD Linux machines only.
 - `docker version` fails: Docker is not installed or not running. Say so and stop. Install Docker
   only if the person asks you to.
 - Less than 2 GB free on this disk: say so and stop.
@@ -106,7 +108,7 @@ It worked when the output has the line `Control plane healthy.` and a block that
 
 ```sh
 curl -fsS http://127.0.0.1:8080/health
-docker compose ps
+./install.sh --status
 ```
 
 The first command must print a line of JSON that contains `"build"`. The second must show the
@@ -148,7 +150,7 @@ sample. Taking it away later is the person's decision: `./install.sh --sample-re
 | `No container engine found` | Docker is missing or not running | Say so and stop |
 | `The Terazu trial ended` | The install ran 14 days without a license key | It still starts and people can sign in and read. Tell the person a license key from Ontos Research is needed: they save it as `terazu/license.key`, then you run "Updating an install" |
 | `Pull failed` | The image download did not go through | Run Step 4 once more. If it fails again, the machine may sit behind a proxy: tell the person, and stop |
-| `Control plane not healthy yet` | It is still starting | Wait two minutes and run Step 5. If it still fails, show the person `docker compose logs --tail 40 control-plane` |
+| `Control plane not healthy yet` | It is still starting | Wait two minutes and run Step 5. If it still fails, show the person the last lines of `./install.sh --logs control-plane` |
 | Step 5 answers on another port only | `DATADEX_PORT` was set | Use that port |
 | The setup link does not open | The link uses this machine's own host name | See Step 6, point 2 |
 | The setup link was lost or has expired | It works once, for 24 hours | `docker compose exec control-plane python3 apps/api/main.py setup-link` |
@@ -160,16 +162,19 @@ sample. Taking it away later is the person's decision: `./install.sh --sample-re
 ```sh
 cd terazu
 git pull
+v=$(sed -n 's/^ONTOS_VERSION=//p' .env.example | head -n 1)
+sed -i "s/^ONTOS_VERSION=.*/ONTOS_VERSION=$v/" .env
 ./install.sh --update < /dev/null
 ```
 
-It keeps `.env` and every byte of data. Then run Step 5.
+The two middle lines move the install to the version the kit now names; without them the update keeps
+the old version. Everything else in `.env` and every byte of data is kept. Then run Step 5.
 
 ## Stopping it (only when the person asks)
 
 ```sh
 cd terazu
-docker compose down
+./install.sh --stop
 ```
 
 This stops Terazu and keeps all its data. Removing the data is not part of this file: if the person
