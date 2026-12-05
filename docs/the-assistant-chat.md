@@ -1,0 +1,76 @@
+# The Terazu assistant's chat
+
+For a person who uses the Chat where the Terazu assistant is set up: one workspace per install, for editors, admins and
+owners (viewers and other workspaces have the classic chat). Setting it up: [The Terazu assistant](../README.md#the-terazu-assistant)
+in the README. Written 5 Dec 2026.
+
+## What the assistant can and cannot see
+
+- It reaches your data only through the Door, with a key of its own. Every query it runs is on **Door › Trail**.
+- It gets table and column names, types and counts. It gets a column's values only when the column is open to it: an
+  owner opened it on **Door › Overview**, or you allowed it on a card (below).
+- **No model ever reads a classified column** (Restricted or above, or personal data the screening found that nobody
+  has decided on), the Door's local model included. Nothing in the chat can open one.
+- Where an owner turned on the local model, the assistant may ask it a question about rows it cannot see. The rows stay
+  on your side and only a yes or no, a number or one of a few labels comes back.
+- It reads the rules and findings recorded in the workspace. A rule's condition reaches it with stand-ins for its values.
+
+## "Only you see this" and values filled in for you
+
+- When the assistant runs a query, the rows the Door kept from it run for you too. They show in a box marked **Only you
+  see this**, closed to one line with its row count; **Show data** opens it. A box headed **Result** holds values the
+  assistant was given too.
+- A column classified Restricted or above shows in the box only to owners and admins; anyone else sees it masked.
+- **Values in the answer.** The assistant can put a value it cannot see into its answer. Your page fills it in from
+  the same rows; the model never gets it. Hover over a filled value: "Only you see this value. The assistant placed it
+  here without seeing it." A value that can't be filled shows "(not available)" and why, or the mask, or
+  **Run again for me** when the rows are no longer held (they are kept for 60 minutes, and not across a restart).
+- If you copy a filled answer and paste it back into the chat, the model gets the value as your own words.
+
+## Reading an answer
+
+- The answer comes first. What the assistant checked, what it could not check and the SQL are folded under
+  **How I got this**.
+- A badge says where the figures come from: **Certified figure** (a Measure a person certified, with its receipt in the
+  answer) or **Draft figure** (a query the assistant wrote in this chat, which no one has certified).
+- Each step is one line. **Show details** on a query's line opens your rows, what the model got and the query checks.
+  "Ran for you only" means the Door refused the query for the model but ran it for you.
+
+## When it asks to see data: the permission card
+
+The assistant is told to ask only when it needs a value to decide what to do next; to show you a value, it has it
+filled in (above).
+
+| Choice | What it means | Who may choose it |
+|---|---|---|
+| **This result once** | The assistant gets this one result. | You, in your own chat, if your role may read rows (by default editors, admins and owners) |
+| **For this chat** | The columns named are open to the assistant for the rest of this chat. It ends when the chat is deleted, when you or an owner or admin stops it, and for a column the moment it is classified. Not offered for a request that reads a whole table. | The same people |
+| **For good** | The columns are open to every AI client, in every chat, until an owner closes them on Door › Overview. A second step names the columns; only **Yes, open them for good** opens them. | A workspace owner only |
+| **Refuse** | The assistant gets nothing and won't ask again for these columns in this chat. | The same people as "once" |
+
+- **Several requests waiting** show as one card: **The same for all** first, a choice on each line, one button. A line
+  left without a choice keeps waiting.
+- **The assistant is told once**, when nothing else in the chat waits. **Tell it now** sends what you decided so far.
+  Your decisions show in the chat as small lines, not as messages you typed.
+- **What this chat holds** shows above the message box ("Allowed for this chat: …") with **Stop**.
+  **Door › Overview › Allowed in chats** lists every chat's; an owner or admin can stop any of them there.
+
+## Stopping it, and queueing a message
+
+- **Type while it works.** Your message waits in a queue above the message box and is sent when the assistant is
+  done, in order. **Remove** takes one out. A reload of the page keeps the queue.
+- **Stop it** with the Stop button, or with **Escape** while the Chat is on screen (not while a menu, a dialog or
+  another field has the key). Stopping pauses the queue: "Paused because you stopped it. Nothing is sent until you say
+  so." **Send now**, or any new message, sends what waits, in order.
+- **Up arrow** in an empty message box brings back your last message; press it again to go further back, **Down** to
+  come forward.
+- If a turn ends with no reply, **Ask it to go on** sends one short message to continue.
+
+## What it records
+
+The assistant records rules, findings and accepted queries as drafts, each a card with **Confirm**, **Edit** and
+**Remove** (**Confirm all** when one step recorded several). A rule keeps the exact condition you stated, such as a
+code or a date. When the assistant built the condition from data it read in this chat because you asked for the rule,
+the card says so: check it before you confirm. When it changes its own unconfirmed draft in the same chat, the draft is
+edited. Any other change is a challenge with the condition it proposes; **Replace the rule** or **Both hold** confirms
+it.

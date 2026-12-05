@@ -49,7 +49,7 @@ connected it opens on **Connect a source**. After a first discovery it offers th
 ## The chat
 
 Where the Terazu assistant is set up (one workspace per install), the Chat is the assistant, for
-editors, admins and owners: see [`using-terazu.md`](using-terazu.md). Viewers, and every other
+editors, admins and owners: see [`the-assistant-chat.md`](the-assistant-chat.md). Viewers, and every other
 workspace, use the classic chat, which answers from what is certified and says why when it can't.
 
 ## Settings
@@ -71,4 +71,5 @@ nothing.
 ## AI clients
 
 Claude Code, Codex or any MCP client reach the same Door with an AI-client key: see
-[`ai-access.md`](ai-access.md).
+[`ai-access.md`](ai-access.md), with standing rules for such an agent in
+[`working-rules-for-ai-clients.md`](working-rules-for-ai-clients.md).

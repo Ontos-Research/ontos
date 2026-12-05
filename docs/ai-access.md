@@ -71,6 +71,10 @@ The bridge reads:
 
 `claude mcp list` then shows `ontos`. The client's first Door call shows on **Door › Trail**.
 
+Then give the agent its working rules: paste the section "Working rules for Terazu" from
+[`working-rules-for-ai-clients.md`](working-rules-for-ai-clients.md) into the `CLAUDE.md` or
+`AGENTS.md` of the project you work in, so it uses the Door with the care the Terazu assistant takes.
+
 Never give anyone the gateway token (`DATADEX_GATEWAY_TOKEN` in `.env`). It stays on the control
 plane; whoever holds it can act as any person.
 

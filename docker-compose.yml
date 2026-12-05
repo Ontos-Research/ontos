@@ -40,8 +40,8 @@ services:
       # HSTS (ADR 0092): set to 1 when HTTPS ends in front of Terazu, at your load balancer or with the
       # HTTPS overlay (docker-compose.https.yml sets it).
       DATADEX_HSTS: ${DATADEX_HSTS:-}
-      # License key (Ed25519). The control plane refuses to start without a valid,
-      # current one. Issued by Ontos Research; also mountable at /app/license.key.
+      # License key (Ed25519). Issued by Ontos Research; also mountable at /app/license.key. Without one, a new
+      # install runs a 14-day trial (deploy/README.md, "License states"); an invalid key refuses to start.
       ONTOS_LICENSE: ${ONTOS_LICENSE:-}
       # Where Settings › Feedback's "Send to Terazu" email is addressed. No default: unset, the console says so.
       ONTOS_SUPPORT_EMAIL: ${ONTOS_SUPPORT_EMAIL:-}

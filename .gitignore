@@ -1,7 +1,16 @@
 .env
 .env.bak*
-google_service_account.json
+.env.key-*
 claude_code_oauth_token
+images.tar.gz
+ontos-offline-*/
+ontos-offline-*.tar.gz
+# Secrets and certificates you put next to install.sh never belong in git (ADR 0092).
+google_service_account.json
+license.key
+model.key
 tls/
+# Backups hold the database (sealed secrets included); keep them out of git.
 backups/
+support/
 docker-compose.override.yml

@@ -3,17 +3,20 @@
 #
 # install.sh includes this overlay when .env names the assistant's workspace:
 #   ONTOS_ASSISTANT_WORKSPACE=<the workspace's id, slug or name>
-# The harness runs in its own container, from the control plane's image, with none of the control plane's secrets:
-# no database address, no secrets key. It calls the model that workspace chose in Settings › Assistant (Claude on
-# Vertex AI, or Claude with an Anthropic API key) and holds one AI-client key the install makes for it. It publishes
-# no port. Without a model it can call, it stays off and says why in its log; the classic chat is unchanged.
+# (a .env install.sh writes names `default`, the workspace it makes). The harness runs in its own container, from the
+# control plane's image, with none of the control plane's secrets: no database address, no secrets key. It calls the
+# model that workspace chose in Settings › Assistant, with its API key or endpoint (never a subscription login): Claude
+# itself, any other provider through the control plane (/api/v1/assistant/model, the provider's key staying there), and
+# holds one AI-client key the install makes for it. It publishes no port. Without a model it can call, it waits and
+# says why once in its log; saving a usable model starts it, and a change restarts it, by itself. The classic chat is
+# unchanged.
 
 services:
   control-plane:
     environment:
       ONTOS_ASSISTANT_WORKSPACE: ${ONTOS_ASSISTANT_WORKSPACE:-}
-      # Optional: the Claude models the chat offers, first the default (claude-sonnet-5-5,claude-haiku-5-5).
-      # Blank: the model the workspace chose.
+      # Optional: more models the chat offers, first the default. For Claude they replace the workspace's model
+      # (claude-sonnet-5-5,claude-haiku-5-5); for any other provider they follow it. Blank: the model the workspace chose.
       ONTOS_ASSISTANT_MODELS: ${ONTOS_ASSISTANT_MODELS:-}
 
   assistant:

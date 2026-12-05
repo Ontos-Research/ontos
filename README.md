@@ -6,7 +6,7 @@ changed. This repository, the images, the settings (`ONTOS_*`), file names and c
 
 Terazu is for a company's data team. It helps the team write down what its data means, check a
 number, and let AI agents work on the data while the values stay inside your network. It runs
-on your own Linux host as two parts:
+on your own Linux machine as two parts:
 
 - the **control plane**: the API and the console, with its own PostgreSQL database;
 - the **secure agent**: it connects out to your sources and runs every read there.
@@ -19,22 +19,32 @@ classified Restricted or above is read by no model. Every call is on the Door's 
 
 - [`docs/what-is-terazu.md`](docs/what-is-terazu.md): the product in one page
 - [`docs/using-terazu.md`](docs/using-terazu.md): what to do first, step by step
+- [`docs/the-sample-company.md`](docs/the-sample-company.md): Meridian Retail, a made-up company
+  to try Terazu on, and five first questions
+- [`docs/the-assistant-chat.md`](docs/the-assistant-chat.md): what a person meets in the
+  assistant's chat
 - [`docs/capabilities.md`](docs/capabilities.md): what is in the console
 - [`docs/ai-access.md`](docs/ai-access.md): connect Claude Code, Codex or another MCP client
+- [`docs/working-rules-for-ai-clients.md`](docs/working-rules-for-ai-clients.md): standing rules
+  for your own coding agent when it works through the Door
+- [`INSTALL-WITH-AN-AGENT.md`](INSTALL-WITH-AN-AGENT.md): hand it to a coding agent and it installs
+  Terazu for you
 
 Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENTS.md).
 
-## Before you install
+## What to have
 
-- **A Linux host** with Docker and its compose plugin, or Podman. RHEL on x86_64 is the target.
+- **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86_64).
   A starting size, not yet measured on a client: 4 vCPU, 8 GB of memory, 50 GB of disk.
-- **On the host:** `git`, `curl` and `python3`. `install.sh` uses them.
-- **Network:** the host must reach your data sources (the agent connects out to them), the image
-  registry `ghcr.io`, Docker Hub (for `pgvector/pgvector:pg16`), and your model's endpoint.
-- **A license key** from Ontos Research. The images are free to download; the control plane will
-  not start without a valid license.
-- **A model**, if you want the Terazu assistant: Claude on Google Cloud Vertex AI (see
-  [The Terazu assistant](#the-terazu-assistant)).
+- **`git` and `curl`** on that machine. Only `./install.sh --rotate-key` also needs `python3`.
+- **Network:** the machine must reach the image registry `ghcr.io`, Docker Hub (for
+  `pgvector/pgvector:pg16`), your data sources (the agent connects out to them) and your model's
+  endpoint.
+- **A model's API key, if you have one** (optional). Any provider the assistant works with: OpenAI,
+  DeepSeek, Groq, Gemini, or Claude with an Anthropic API key. Without one, choose the model later
+  in the console. Ollama, your own endpoint and Claude on Vertex AI are chosen there too.
+- **A license key from Ontos Research, if you have one** (optional). Without one, Terazu runs a
+  14-day trial.
 - **A read-only login** for each source you will connect.
 
 ## Install
@@ -44,59 +54,78 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 needed:
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.66
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.66
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.67
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.67
 ```
 
-**2. Get the kit and make your `.env`:**
+**2. Get the kit:**
 
 ```bash
-git clone https://github.com/ontos-research/ontos.git
-cd ontos
-cp .env.example .env
+git clone https://github.com/ontos-research/ontos.git terazu
+cd terazu
 ```
 
-`.env` must exist before the first run: its `ONTOS_REGISTRY` line tells `install.sh` to pull the
-images from `ghcr.io/ontos-research/`.
-
-**3. Give it the license.** Either save the file Ontos Research sent you as `license.key` next to
-`install.sh`, or paste the key into `.env` as `ONTOS_LICENSE=<key>`.
-
-**4. Run the installer:**
+**3. Run the installer:**
 
 ```bash
 ./install.sh
 ```
 
-Because `.env` exists, the installer asks no questions. It:
+You make no `.env` by hand. The installer writes it (mode 600), takes the registry and the image
+version from `.env.example`, and generates every secret.
 
-1. finds Docker or Podman;
-2. generates the database password, the secrets key and the gateway token, and writes them into
-   `.env`;
-3. reads the license (from `.env`, or from `./license.key` into `.env`), and stops before
-   starting anything if there is none;
-4. checks the model endpoint, if `.env` holds a model key;
-5. pulls the images, starts PostgreSQL, the control plane and one secure agent, and waits for the
-   control plane to be healthy;
-6. prints a one-time link to make the first owner's account;
-7. checks that the agent can reach Google's sign-in, the BigQuery API and the model's host, and
-   prints the `.env` lines that fix a failure. This check never stops the install.
+### What it asks
 
-Then open `http://<this-host>:8080/operator`.
+At a terminal it asks at most two things, each hidden as you type:
 
-### The first owner's account
+1. **The model's API key** for the assistant, any provider. Blank: choose a model later in
+   **Settings › Assistant**. It tells the provider from the key's shape where that is certain
+   (`sk-ant-`: Anthropic; `sk-proj-` or `sk-svcacct-`: OpenAI; `gsk_`: Groq; `AIza`: Gemini). A
+   plain `sk-` key is OpenAI's or DeepSeek's, so then it asks which provider the key is for. A
+   Claude sign-in token is refused: Terazu never uses one.
+2. **The license key** from Ontos Research. Blank starts the 14-day trial. It checks the key's
+   shape and asks again if it isn't one.
 
-Sign-in is on from the first start. The installer prints a one-time **setup link**, valid for 24
-hours. The account made with it owns every workspace on this install. Until it is used, nobody
-else can make an account. To make a new link (the last one stops working):
+To be asked nothing, save each key as one line in a file next to `install.sh` before you run it:
+`model.key` and `license.key`. Without a terminal (piped, or run by a script) it asks nothing either:
+with no license key it goes on and starts the trial.
+
+### What it does
+
+1. finds Docker and its compose plugin;
+2. writes `.env` with the database password, the secrets key and the gateway token it generates;
+3. saves the license key in `.env`, or says in one line that Terazu runs the 14-day trial and how to
+   add a key later;
+4. if you gave a model key, checks that the model's host answers (a warning, never a stop);
+5. pulls the images, starts PostgreSQL, the control plane, one secure agent and the assistant's
+   container, and waits for the control plane to be healthy;
+6. checks that the agent can reach the model's host, and Google's sign-in and the BigQuery API when
+   the install names Google, and prints the `.env` lines that fix a failure. This check never stops
+   the install;
+7. prints the console's address, a one-time link to make the first owner's account, and the
+   commands to manage the stack. While the install has no connection yet, it offers the sample
+   company.
+
+The first run downloads the images and takes several minutes. It worked when the output has the
+line `Control plane healthy.` and a block that starts `✅ Terazu is up`.
+
+### From the link to the first screen
+
+1. **Open the setup link** the installer printed. It works once, for 24 hours. Make your account:
+   it owns every workspace on this install. Until it is used, nobody else can make an account.
+2. **The console** is at `http://<this-host>:8080/operator`. With nothing connected yet, Home opens
+   on **Connect a source**. [`docs/using-terazu.md`](docs/using-terazu.md) has the next steps, or
+   load the [sample company](#the-sample-company) first.
+
+The link uses this machine's own name (`hostname -f`), which your browser may not know. If it
+doesn't open, keep the part from `/?setup=` on and put your address for this machine in front of
+it. To have Terazu's links use that address, set `DATADEX_PUBLIC_URL` in `.env` (for example
+`https://terazu.company.com`) and run `./install.sh --update`. To make a new link (the last one
+stops working):
 
 ```bash
 docker compose exec control-plane python3 apps/api/main.py setup-link
 ```
-
-The link uses this host's name. If people reach the host by another address, set
-`DATADEX_PUBLIC_URL` in `.env` (for example `https://terazu.company.com`) and run
-`./install.sh --update`.
 
 Everyone else joins by invite: **Settings › Access › Invite** makes a one-time link, valid 7 days,
 for one email and one role. Terazu sends no email: you pass the link on. Single sign-on (any OIDC
@@ -114,6 +143,56 @@ provider) and SCIM provisioning are set up in **Settings › Access**.
 - Connection settings, model keys and sign-in secrets are stored encrypted with
   `DATADEX_SECRETS_KEY` from `.env`. Keep a copy of `.env` where you keep secrets.
 
+## The license: the trial and a key
+
+Without a license key, a new install works fully for 14 days from its first start. The
+**Connections** page says how many days are left, and in the last 3 days a warning under the
+header says so too.
+
+To add a key, save it as `license.key` next to `install.sh` and run:
+
+```bash
+./install.sh --update
+```
+
+The installer reads `license.key` only while `.env` holds no key. To replace a key `.env` already
+holds, put the new one in `.env` as `ONTOS_LICENSE=<key>` and run `./install.sh --update`.
+
+The license is checked offline, at start and while running. Nothing is sent anywhere to check it.
+
+| State | What happens |
+|---|---|
+| trial (no key, the first 14 days) | full operation |
+| trial ended (no key, after the 14 days) | Terazu starts, people sign in and read; the assistant's and the classic chat's turns, every AI client's call through the Door, and runs are refused with one sentence that names the day the trial ended |
+| valid key | full operation |
+| expired 14 days or less | runs, and warns you to renew |
+| expired more than 14 days | runs read-only: existing data reads, new runs are blocked |
+| no key, on an install that ever had one or held a workspace before the trial existed | the control plane will not start |
+| a key that can't be verified | the control plane will not start |
+
+A key always wins over the trial. The trial never comes back once a key was in place or the 14
+days are over. Check the state at any time: `curl http://<host>:8080/api/v1/license`.
+
+## The sample company
+
+To try Terazu before you connect a database of your own, load Meridian Retail, a made-up
+home-goods retailer. Every name, person and figure in it is invented.
+
+```bash
+./install.sh --sample          # load it
+./install.sh --sample-remove   # take it away again
+```
+
+`--sample` asks nothing and is safe to run twice. It makes a database of its own, with a login
+that can only read it, in the install's PostgreSQL server. In the workspace the assistant serves it
+adds two connections, **Meridian Retail (sample): shop system** and **Meridian Retail (sample):
+warehouse**, starts their discovery, imports their Cognos reports and turns AI client SQL on for
+both. The Door stays closed. Discovery takes a minute or two; then open **Chat**.
+
+`--sample-remove` deletes the two connections with their catalog and drops the database and its
+login. Notes anyone wrote about the sample stay. What it holds and five first questions:
+[`docs/the-sample-company.md`](docs/the-sample-company.md).
+
 ## The Terazu assistant
 
 The Terazu assistant is the console's Chat working as an agent. It reaches your data only through
@@ -121,38 +200,46 @@ the Door, with a key of its own. It shows a result's rows to you alone, and can 
 in its answer without seeing them. When it needs to see columns the Door withholds, it asks you on
 a card: this result once, for this chat, or, for a workspace owner, for good after a second step.
 It never reads a classified column. It records what it learns as notes, which a person confirms.
+What a person meets in it: [`docs/the-assistant-chat.md`](docs/the-assistant-chat.md).
 
-It is off until you turn it on. It serves one workspace per install, for its editors, admins and
-owners. Viewers, and every other workspace, keep the classic chat.
+A fresh install includes it. It serves one workspace per install, the one the install made
+(`default`), for its editors, admins and owners. Viewers, and every other workspace, have the
+classic chat.
 
-To turn it on:
+### Its model
 
-1. **Set up the model in Google Cloud.** Enable the Claude model in **Vertex AI › Model Garden**
-   for your project, and give a service account the **Vertex AI User** role
-   (`roles/aiplatform.user`).
-2. **Give Terazu the service account's key.** Either save the JSON key as
-   `google_service_account.json` next to `install.sh`, or paste it in **Settings › Assistant**.
-   On Google Cloud itself (a VM with a service account, or GKE with Workload Identity) no key is
-   needed. In `.env`, `ANTHROPIC_VERTEX_PROJECT_ID` names the project (blank: the key's own) and
-   `CLOUD_ML_REGION` the region (blank: `global`).
-3. **In that workspace, choose Claude on Vertex AI (Google Cloud)** and the model in
-   **Settings › Assistant**.
-4. **Name the workspace in `.env`**, by its id, slug or name. The workspace the install made is
-   `default`:
+The assistant works with the model the workspace chooses in **Settings › Assistant**, with that
+provider's API key or your own endpoint:
 
-   ```
-   ONTOS_ASSISTANT_WORKSPACE=default
-   ```
+- OpenAI, DeepSeek, Groq or Gemini;
+- Claude, with an Anthropic API key (`sk-ant-…`);
+- Claude on Vertex AI (below);
+- Ollama, or your own OpenAI-compatible endpoint.
 
-   `ONTOS_ASSISTANT_MODELS` is optional: the Claude models the chat offers, the first the default
-   (for example `claude-sonnet-5-5,claude-haiku-5-5`). Blank offers the model the workspace chose.
-5. **Run `./install.sh --update`.**
+If you gave the installer a model's API key, that model is already chosen. Otherwise the assistant
+waits, quietly, until a model it can use is saved there. Saving one starts it within seconds, and
+changing it later restarts it by itself: no edit of `.env` and no second run of the installer.
 
-That starts one more container, `assistant`, from the control plane's image. It holds none of the
-control plane's secrets, publishes no port, and calls the model the workspace chose. The install
-makes its AI-client key (the account `ontos-assistant` under **Door › Agents and keys**). The host
-needs HTTPS egress to `aiplatform.googleapis.com` (or your region's) and `oauth2.googleapis.com`;
-the proxy settings in `.env` apply to it.
+A subscription login is never used: Claude Code without an API key, and the Codex CLI, leave the
+assistant off and the Chat says why. The assistant works only by calling tools, so a model that
+can't call tools is named in the Chat as the reason. How well it answers hard questions depends on
+the model you choose.
+
+Claude it calls itself. For every other provider its calls go through the control plane, as the
+classic chat's do, and the provider's key never leaves the control plane. Those calls count
+against the workspace's daily allowance (**Settings › Usage**).
+
+`ONTOS_ASSISTANT_MODELS` in `.env` is optional: more models the chat offers, the first the
+default. For Claude they replace the workspace's model (for example
+`claude-sonnet-5-5,claude-haiku-5-5`); for any other provider they follow it.
+
+### What runs
+
+One more container, `assistant`, from the control plane's image. It holds none of the control
+plane's secrets (no database address, no secrets key) and publishes no port. The install makes its
+AI-client key (the account `ontos-assistant` under **Door › Agents and keys**). Every call it makes
+is on the Trail like any AI client's. On Claude it calls the model itself, so it needs the same
+egress as the control plane's model calls; the proxy settings in `.env` apply to it.
 
 If it is off, the Chat says why in a line above the earlier chat, and its log says the same:
 
@@ -160,19 +247,38 @@ If it is off, the Chat says why in a line above the earlier chat, and its log sa
 ./install.sh --logs assistant
 ```
 
-After you change the workspace's model in Settings › Assistant, run `./install.sh --update` again.
-To turn the assistant off, blank `ONTOS_ASSISTANT_WORKSPACE` and update.
-
-The assistant follows the install's model routing. With `DATADEX_LLM_PROVIDER` set in `.env`, it
-uses that provider, or stays off and says so when that provider is not Claude on Vertex AI or
-Claude with an Anthropic API key.
+To turn it off, blank `ONTOS_ASSISTANT_WORKSPACE` in `.env` and run `./install.sh --update`.
 
 Before it can read your data, a person connects a source and allows AI client SQL on it (see
-[`docs/using-terazu.md`](docs/using-terazu.md)).
+[`docs/using-terazu.md`](docs/using-terazu.md)), or loads the sample company.
+
+### Claude on Vertex AI
+
+If your organization buys Claude through Google Cloud:
+
+1. **Set up the model in Google Cloud.** Enable the Claude model in **Vertex AI › Model Garden**
+   for your project, and give a service account the **Vertex AI User** role
+   (`roles/aiplatform.user`).
+2. **Give Terazu the service account's key.** Either save the JSON key as
+   `google_service_account.json` next to `install.sh` and run `./install.sh --update`, or paste it
+   in **Settings › Assistant**. On Google Cloud itself (a VM with a service account, or GKE with
+   Workload Identity) no key is needed. In `.env`, `ANTHROPIC_VERTEX_PROJECT_ID` names the project
+   (blank: the key's own) and `CLOUD_ML_REGION` the region (blank: `global`).
+3. **In Settings › Assistant, choose Claude on Vertex AI (Google Cloud)** and the model.
+
+The machine needs HTTPS egress to `aiplatform.googleapis.com` (or your region's) and
+`oauth2.googleapis.com`.
+
+## Installing with a coding agent
+
+Hand [`INSTALL-WITH-AN-AGENT.md`](INSTALL-WITH-AN-AGENT.md) to Claude Code, Codex or a similar
+agent, and it installs Terazu on the machine it works on, step by step. No key passes through the
+chat: you save the license key and the model's API key in `license.key` and `model.key` yourself,
+and the agent never opens them.
 
 ## Connecting your data
 
-The bundled agent reaches sources on the same network as this host. Add a connection in
+The bundled agent reaches sources on the same network as this machine. Add a connection in
 **Estate › Connections**, test it, then **Discover** it. The agent image carries the drivers for
 Oracle (with Oracle Instant Client, for older password verifiers), SQL Server (ODBC Driver 18),
 PostgreSQL and BigQuery.
@@ -187,11 +293,14 @@ docker run -d --restart unless-stopped \
   ghcr.io/ontos-research/ontos/secure-agent:<version> python agent.py poll-runs
 ```
 
+Claude Code, Codex and other MCP clients reach the same Door with an AI-client key of their own:
+see [`docs/ai-access.md`](docs/ai-access.md).
+
 ## Behind a corporate proxy
 
 The containers do not inherit the host's CA trust. They take `HTTP_PROXY`, `HTTPS_PROXY` and
 `NO_PROXY` from `.env`, or from the shell that runs `install.sh`. A proxy exported in that shell
-is passed into the containers too. Set these in `.env` before installing:
+is passed into the containers too. Set these in `.env`:
 
 ```
 HTTP_PROXY=http://proxy.corp.example:3128
@@ -201,8 +310,11 @@ NO_PROXY=.corp.example,10.0.0.0/8         # extra internal domains or CIDRs
 ONTOS_CA_BUNDLE=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem   # RHEL
 ```
 
-Then run `./install.sh` (or `--update`). Model calls go through the proxy. Traffic between the
-stack's own services (PostgreSQL, the agent, the health check) stays off it.
+There is no `.env` before the first run. Either copy `.env.example` to `.env` and add these lines
+before you run `./install.sh` (it then fills in each secret and asks only for a missing license
+key), or add them to `.env` after the first run and run `./install.sh --update`. Model calls go
+through the proxy. Traffic between the stack's own services (PostgreSQL, the agent, the health
+check) stays off it.
 
 A proxy that wants a login answers `407 Proxy Authentication Required`. Put the login in the
 proxy's address, and percent-encode every character in the user and password that is not a letter
@@ -218,7 +330,10 @@ If the container rejects the proxy's CA with `CERTIFICATE_VERIFY_FAILED: Missing
 Identifier` and the CA can't be corrected, `ONTOS_TLS_SKIP_VERIFY=1` in `.env` skips certificate
 checks on model calls. Use it only because the proxy already ends the TLS.
 
-To check the agent's reach by hand:
+The installer checks, from the agent's container, the model's host, and Google's sign-in and the
+BigQuery API when the install names Google (a `google_service_account.json`, a Vertex project or
+region in `.env`, or Claude on Vertex AI as the model). The agent checks a BigQuery connection's
+hosts itself once the connection is assigned to it. To check its reach by hand:
 
 ```bash
 docker compose exec secure-agent python3 agent.py egress-check --host bigquery.googleapis.com
@@ -251,43 +366,43 @@ DATADEX_MODEL_PROVIDERS=custom
 DATADEX_MODEL_HOSTS=vllm.internal
 ```
 
-Then choose **Your own endpoint (OpenAI-compatible)** in **Settings › Assistant**. A provider or
-host outside these lists is refused before any connection opens, and each refusal is in the audit
-trail. `DATADEX_LOCAL_MODEL_PROVIDERS` names the providers you vouch run inside your network: a
-model of these may serve the Door's local model. No model reads a column classified Restricted or
-above, local or not.
+Then choose **Your own endpoint (OpenAI-compatible)** in **Settings › Assistant** and name the
+model your server runs. For Ollama, set `DATADEX_OLLAMA_URL` and allow `ollama` instead. A provider
+or host outside these lists is refused before any connection opens, and each refusal is in the
+audit trail. The assistant works with these models too: the control plane makes its calls, so the
+address must be one the `control-plane` container reaches.
 
-The Terazu assistant needs Claude on Vertex AI or Claude with an Anthropic API key. When the lists
-leave both out, it stays off and the Chat is the classic chat.
-
-## License states
-
-The license is checked offline, at start and while running:
-
-| State | What happens |
-|---|---|
-| valid | full operation |
-| expired 14 days or less | runs, and warns you to renew |
-| expired more than 14 days | runs read-only: existing data reads, new runs are blocked |
-| missing or invalid | the control plane will not start |
-
-Check it at any time: `curl http://<host>:8080/api/v1/license`.
+`DATADEX_LOCAL_MODEL_PROVIDERS` names the providers you vouch run inside your network: a model of
+these may serve the Door's local model. No model reads a column classified Restricted or above,
+local or not.
 
 ## Update
 
 ```bash
+cd terazu
 git pull                   # the current install.sh and compose files; your .env is untouched
-# set ONTOS_VERSION in .env to the new release, then:
+```
+
+Then set `ONTOS_VERSION` in `.env` to the new release (the same line in `.env.example` names it),
+and run:
+
+```bash
 ./install.sh --update      # pulls the new images, recreates the containers, keeps your data
 ```
 
-The control plane brings its database up to date when it starts. It refuses to start if a
-required step fails, and says which. `install.sh --update` also generates any key `.env` lacks
-(the database password, the secrets key, the gateway token) and keeps everything else.
+`--update` asks nothing and reads only `.env`, never `.env.example`. It writes into `.env` only a
+secret the install doesn't have yet, or the license key from `./license.key`. The control plane
+brings its database up to date when it starts. It refuses to start if a required step fails, and
+says which.
 
-From 0.1.65 the assistant's chats are kept across updates. Coming from a version before 0.1.60:
-sign-in is now required, and if nobody has an account yet, the first owner's account is made from
-the one-time link above.
+An install made before 0.1.67 keeps its own `.env`. Where `ONTOS_ASSISTANT_WORKSPACE` is blank, the
+assistant stays off after the update. To turn it on, set `ONTOS_ASSISTANT_WORKSPACE=default` in
+`.env` (or the workspace's id, slug or name) and run `./install.sh --update` once. From then on,
+saving a model in Settings › Assistant is enough. An install that already held a workspace gets
+no trial: it keeps needing its key.
+
+Coming from a version before 0.1.60: sign-in is now required. If nobody has an account yet, make
+the first owner's account from the one-time link (the `setup-link` command above).
 
 ## Backup, restore and support
 
@@ -302,21 +417,25 @@ the one-time link above.
 A backup never holds `DATADEX_SECRETS_KEY`. A restore needs it, so keep it apart from the backups.
 Never change that key in `.env` by hand: use `--rotate-key`.
 
-The support bundle holds no value from your data, no SQL, no question or answer, no person, host
-name, key or token. It is plain JSON: read it before you send it.
+The support bundle holds no value from your data, no SQL, no question or answer, no person, key
+or token. Only with `--with-names` does it name connections, schemas, tables and hosts. It is
+plain JSON: read it before you send it.
 
 ## Manage
 
+The installer's last lines print the commands to manage the stack, with the compose files your
+install uses. Use those. A plain `docker compose` reads only `docker-compose.yml` and does not know
+the assistant's container. On a fresh install with no HTTPS, proxy CA or Google key file, they are:
+
 ```bash
-docker compose ps
-docker compose logs -f control-plane
-docker compose logs -f secure-agent
-docker compose down          # stop (keeps data)
-docker compose down -v       # stop and wipe all data
+docker compose -f docker-compose.yml -f docker-compose.assistant.yml ps
+docker compose -f docker-compose.yml -f docker-compose.assistant.yml logs -f control-plane
+docker compose -f docker-compose.yml -f docker-compose.assistant.yml down      # stop (keeps data)
+docker compose -f docker-compose.yml -f docker-compose.assistant.yml down -v   # stop and wipe all data
 ```
 
 ## License and support
 
 The Terazu images are licensed software, not open source: see [LICENSE](LICENSE). They are free to
-download; a valid license key is needed to run them. For a license key, a new version or support,
-contact Ontos Research.
+download and to try for 14 days; after the trial, a license key from Ontos Research is needed to
+go on. For a license key, a new version or support, contact Ontos Research.

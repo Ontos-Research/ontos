@@ -4,7 +4,7 @@
 # Three ways to run:
 #   * From the repo (online): builds the images from source.
 #   * From an offline bundle (air-gapped): loads pre-built images (see build-bundle.sh).
-#   * From a registry (GHCR): pulls prebuilt images (needs ONTOS_REGISTRY in .env).
+#   * From a registry (GHCR): pulls prebuilt images (ONTOS_REGISTRY in .env, or in .env.example on a first run).
 # The mode is auto-detected; override with --offline / --build / --registry.
 #
 # Usage:  ./install.sh [--update] [--offline|--build|--registry] [--skip-preflight] [--no-build]
@@ -22,6 +22,8 @@
 #                              one file to email Terazu's support: counts, kinds and timings, never a
 #                              value, SQL, question or answer (README "The support bundle")
 #   --logs [SERVICE]           the last lines a service logged (assistant, control-plane, secure-agent, postgres)
+#   --sample                   load Meridian Retail, a made-up sample company, to try the assistant on (asks nothing)
+#   --sample-remove            take the sample company away again (docs/guides/the-sample-company.md)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,7 +51,9 @@ while [ $# -gt 0 ]; do
     --with-names) SUPPORT_NAMES="--with-names" ;;
     --to)         BACKUP_DIR="${2:-}"; [ -n "$BACKUP_DIR" ] || die "--to needs a folder for the file it writes."; shift ;;
     --yes)        ASSUME_YES=1 ;;
-    -h|--help) sed -n '2,24p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --sample)        TASK=sample ;;
+    --sample-remove) TASK=sample-remove ;;
+    -h|--help) sed -n '2,26p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "Unknown argument: $1" ;;
   esac
   shift
@@ -72,10 +76,18 @@ else
 fi
 
 # --- 2. Resolve mode (offline vs build) ------------------------------------
+# The public kit names its registry and image version in .env.example. On a first run (no .env yet) they are
+# read from there, so the kit installs without a hand-made .env. Once .env exists, only .env counts.
+SAMPLE_REGISTRY=""; SAMPLE_VERSION=""
+if [ ! -f .env ] && [ -f .env.example ]; then
+  SAMPLE_REGISTRY="$(sed -n 's/^ONTOS_REGISTRY=//p' .env.example | tail -n 1 | tr -d ' \r')"
+  SAMPLE_VERSION="$(sed -n 's/^ONTOS_VERSION=//p' .env.example | tail -n 1 | tr -d ' \r')"
+fi
 if [ -z "$MODE" ]; then
   if [ -f .env ] && grep -q '^ONTOS_REGISTRY=.' .env; then MODE=registry
   elif [ -f images.tar.gz ]; then MODE=offline
   elif [ -f docker-compose.build.yml ]; then MODE=build
+  elif [ ! -f .env ] && [ -n "${ONTOS_REGISTRY:-$SAMPLE_REGISTRY}" ]; then MODE=registry
   else die "Cannot determine mode: set ONTOS_REGISTRY in .env (registry), or provide images.tar.gz (offline) / docker-compose.build.yml (build)."
   fi
 fi
@@ -85,13 +97,53 @@ case "$MODE" in
 esac
 log "Engine: ${COMPOSE} · mode: ${MODE}$([ "$UPDATE" -eq 1 ] && echo ' · update')"
 
-rand() { openssl rand -hex "${1:-16}" 2>/dev/null || python3 -c "import secrets,sys;print(secrets.token_hex(int(sys.argv[1])))" "${1:-16}"; }
+rand() { openssl rand -hex "${1:-16}" 2>/dev/null || od -An -tx1 -N"${1:-16}" /dev/urandom | tr -d ' \n'; }
+# A question is asked only at a terminal, and never for a value the environment already gives.
 ask() { # ask <var> <prompt> <default>
   local __var=$1 __prompt=$2 __default=${3:-} __reply=""
+  [ -z "${!__var:-}" ] || return 0
   if [ -t 0 ]; then
     read -r -p "$(printf '\033[1;36m? \033[0m%s%s: ' "$__prompt" "${__default:+ [$__default]}")" __reply || true
   fi
   printf -v "$__var" '%s' "${__reply:-$__default}"
+}
+ask_secret() { # ask_secret <var> <prompt>: as ask, with the typing hidden and never shown back
+  local __var=$1 __prompt=$2 __reply=""
+  [ -z "${!__var:-}" ] || return 0
+  if [ -t 0 ]; then
+    read -r -s -p "$(printf '\033[1;36m? \033[0m%s: ' "$__prompt")" __reply || true
+    printf '\n' >&2
+  fi
+  printf -v "$__var" '%s' "$__reply"
+}
+# The provider a model API key is for, told from the shape each provider documents for its keys, only where that shape
+# is certain: Anthropic's API keys begin sk-ant- (sk-ant-api, sk-ant-usr, sk-ant-svc), OpenAI's project and service-account keys sk-proj- and sk-svcacct-,
+# Groq's gsk_, Google's (Gemini) AIza. A plain sk- key is OpenAI's older shape and DeepSeek's too: "" (asked). Any other
+# sk-ant- that is a Claude sign-in token (sk-ant-oat, sk-ant-ort, sk-ant-sid) is never used by Terazu.
+key_provider() {
+  case "$1" in
+    sk-ant-oat*|sk-ant-ort*|sk-ant-sid*) echo subscription ;;
+    sk-ant-*)               echo claude_code ;;
+    sk-proj-*|sk-svcacct-*) echo openai ;;
+    gsk_*)                  echo groq ;;
+    AIza*)                  echo gemini ;;
+    *)                      echo "" ;;
+  esac
+}
+# A license as the control plane reads it: ONTOS-, then two base64url parts joined by a dot (licensing.py).
+license_shaped() { printf '%s' "$1" | grep -Eq '^(ONTOS-)?[A-Za-z0-9_-]+=*\.[A-Za-z0-9_-]+=*$'; }
+env_set() { # env_set NAME VALUE: each NAME= line in .env takes VALUE, or the line is added; .env is mode 600 after
+  # The value reaches awk through its environment, never an argument another user's ps could show.
+  if grep -q "^$1=" .env 2>/dev/null; then
+    ( umask 077; ONTOS_ENV_NAME="$1" ONTOS_ENV_VALUE="$2" awk \
+        'BEGIN { n = ENVIRON["ONTOS_ENV_NAME"] "="; v = ENVIRON["ONTOS_ENV_VALUE"] } index($0, n) == 1 { print n v; next } { print }' \
+        .env > .env.writing ) || { rm -f .env.writing; die "Couldn't write $1 into .env."; }
+    cat .env.writing > .env
+    rm -f .env.writing
+  else
+    printf '%s=%s\n' "$1" "$2" >> .env
+  fi
+  chmod 600 .env
 }
 
 # --- 3. Configure .env -----------------------------------------------------
@@ -108,29 +160,78 @@ else
   POSTGRES_PASSWORD="$(rand 16)"
   DATADEX_SECRETS_KEY="$(rand 32)"
   DATADEX_GATEWAY_TOKEN="$(rand 32)"
-  ask DATADEX_SEED_LLM_PROVIDER "LLM provider (openai/groq)" "openai"
-  ask DATADEX_SEED_LLM_API_KEY  "LLM API key (blank to configure later in the console)" ""
-  case "$DATADEX_SEED_LLM_PROVIDER" in
-    groq) default_model="openai/gpt-oss-120b" ;;
-    *)    default_model="gpt-5.4-mini" ;;
-  esac
-  ask DATADEX_SEED_LLM_MODEL "LLM model" "$default_model"
-  ask BASE_URL "OpenAI-compatible base URL (blank = public API)" ""
-  DATADEX_OPENAI_RESPONSES_URL=""; DATADEX_GROQ_URL=""
-  if [ -n "$BASE_URL" ]; then
+  # Asked only what can't be made up here: the model's API key (it can wait for the console), and below (3f) the
+  # license when ./license.key doesn't hold it. Every other setting takes its default or the environment's value;
+  # .env.example describes each one.
+  # The model: one question, its API key, any provider. A key saved in ./model.key next to this script is read
+  # instead, as ./license.key is, so a scripted install types no key anywhere and is asked nothing. The provider is
+  # told from the key's shape where that is certain (key_provider), and asked only when it isn't. A provider, key or
+  # model already in the environment (DATADEX_SEED_LLM_PROVIDER, _API_KEY, _MODEL) is used and not asked for.
+  _key_from=""; [ -n "${DATADEX_SEED_LLM_API_KEY:-}" ] && _key_from=environment
+  if [ -z "${DATADEX_SEED_LLM_API_KEY:-}" ] && [ -f model.key ]; then
+    DATADEX_SEED_LLM_API_KEY="$(tr -d ' \r\n' < model.key)"; _key_from=file
+    log "Model key read from ./model.key."
+  fi
+  ask_secret DATADEX_SEED_LLM_API_KEY "The model's API key for the assistant, hidden as you type (blank: choose a model later in Settings › Assistant)"
+  DATADEX_SEED_LLM_PROVIDER="${DATADEX_SEED_LLM_PROVIDER:-}"
+  if [ -z "$DATADEX_SEED_LLM_PROVIDER" ] && [ -n "$DATADEX_SEED_LLM_API_KEY" ]; then
+    DATADEX_SEED_LLM_PROVIDER="$(key_provider "$DATADEX_SEED_LLM_API_KEY")"
     case "$DATADEX_SEED_LLM_PROVIDER" in
-      groq) DATADEX_GROQ_URL="$BASE_URL" ;;
-      *)    DATADEX_OPENAI_RESPONSES_URL="$BASE_URL" ;;
+      subscription)
+        warn "That is a Claude sign-in token, not an API key, and Terazu doesn't use one: it isn't saved. Choose a model later in Settings › Assistant."
+        DATADEX_SEED_LLM_PROVIDER=""; DATADEX_SEED_LLM_API_KEY="" ;;
+      "")
+        if [ "$_key_from" = environment ] && [ ! -t 0 ]; then
+          DATADEX_SEED_LLM_PROVIDER=openai   # a key from the environment alone meant OpenAI before, unasked
+        else
+          ask DATADEX_SEED_LLM_PROVIDER "Which provider is that key for: openai, deepseek, groq or gemini" ""
+        fi
+        case "$DATADEX_SEED_LLM_PROVIDER" in
+          openai|deepseek|groq|gemini) ;;
+          *) warn "Couldn't tell which provider that key is for, so it isn't saved. Choose the model and paste the key in Settings › Assistant."
+             DATADEX_SEED_LLM_PROVIDER=""; DATADEX_SEED_LLM_API_KEY="" ;;
+        esac ;;
+      *) log "The key is for ${DATADEX_SEED_LLM_PROVIDER}, told from its shape." ;;
     esac
   fi
-  ask ONTOS_LICENSE "License key from Ontos Research (paste it; blank if it is in ./license.key)" ""
-  # Settings › Feedback's "Send to Terazu" writes an email to this address; there is no default.
-  ask ONTOS_SUPPORT_EMAIL "Support address that people's feedback is emailed to (blank to set later in .env)" ""
-  ONTOS_REGISTRY="${ONTOS_REGISTRY:-}"; ONTOS_VERSION="${ONTOS_VERSION:-local}"
+  # Each provider's model as the console offers it first (apps/web/src/chat/helpers.tsx, AccessView.tsx).
+  case "$DATADEX_SEED_LLM_PROVIDER" in
+    "")       default_model="" ;;
+    groq)     default_model="openai/gpt-oss-120b" ;;
+    deepseek) default_model="deepseek-flash" ;;
+    gemini)   default_model="gemini-3.8-flash" ;;
+    *)        default_model="gpt-5.4-mini" ;;
+  esac
+  # Claude with an Anthropic API key starts on Claude Sonnet 5.5: quicker and cheaper for a first hour. An owner
+  # chooses a stronger model for hard questions in Settings › Assistant, and saving it there is enough. Claude Code
+  # without a key keeps the default it always had.
+  if [ "$DATADEX_SEED_LLM_PROVIDER" = claude_code ] && [ -n "$DATADEX_SEED_LLM_API_KEY" ]; then
+    default_model="claude-sonnet-5-5"
+  fi
+  DATADEX_SEED_LLM_MODEL="${DATADEX_SEED_LLM_MODEL:-$default_model}"
+  # The Terazu assistant is part of a new install from the start, serving the workspace the install makes, and idle
+  # until a model it can use is chosen. An install made before keeps its own .env, and with it its own choice.
+  # ONTOS_ASSISTANT_WORKSPACE= (blank) in the environment installs without it.
+  ONTOS_ASSISTANT_WORKSPACE="${ONTOS_ASSISTANT_WORKSPACE-default}"
+  # An in-network model endpoint (README "LLM endpoint"): from the environment, or set later in .env.
+  DATADEX_OPENAI_RESPONSES_URL="${DATADEX_OPENAI_RESPONSES_URL:-}"; DATADEX_GROQ_URL="${DATADEX_GROQ_URL:-}"
+  ONTOS_LICENSE="${ONTOS_LICENSE:-}"
+  # Settings › Feedback's "Send to Terazu" writes an email to this address; there is no default (set it in .env).
+  ONTOS_SUPPORT_EMAIL="${ONTOS_SUPPORT_EMAIL:-}"
+  ONTOS_REGISTRY="${ONTOS_REGISTRY:-}"; ONTOS_VERSION="${ONTOS_VERSION:-}"
   if [ "$MODE" = registry ]; then
-    ask _OWNER "GHCR owner (your GitHub username or org)" ""
-    [ -n "$_OWNER" ] && ONTOS_REGISTRY="ghcr.io/${_OWNER}/"
+    if [ -z "$ONTOS_REGISTRY" ] && [ -n "${SAMPLE_REGISTRY:-}" ]; then  # the kit's own registry and version
+      ONTOS_REGISTRY="${SAMPLE_REGISTRY:-}"; ONTOS_VERSION="${ONTOS_VERSION:-${SAMPLE_VERSION:-}}"
+    fi
+    if [ -z "$ONTOS_REGISTRY" ]; then
+      ask _OWNER "GHCR owner (your GitHub username or org)" ""
+      [ -n "$_OWNER" ] && ONTOS_REGISTRY="ghcr.io/${_OWNER}/"
+    fi
     ask ONTOS_VERSION "Image version to pull" "latest"
+  fi
+  ONTOS_VERSION="${ONTOS_VERSION:-local}"
+  if [ -n "${SAMPLE_REGISTRY:-}" ] && [ "$ONTOS_REGISTRY" = "${SAMPLE_REGISTRY:-}" ]; then
+    log "Images: ${ONTOS_REGISTRY}, version ${ONTOS_VERSION}, as .env.example names them."
   fi
   cat > .env <<EOF
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
@@ -147,6 +248,7 @@ ONTOS_LICENSE=$ONTOS_LICENSE
 ONTOS_SUPPORT_EMAIL=$ONTOS_SUPPORT_EMAIL
 ONTOS_REGISTRY=$ONTOS_REGISTRY
 ONTOS_VERSION=$ONTOS_VERSION
+ONTOS_ASSISTANT_WORKSPACE=$ONTOS_ASSISTANT_WORKSPACE
 DATADEX_AUDIT_RETENTION_DAYS=400
 EOF
   chmod 600 .env
@@ -165,16 +267,7 @@ for _v in $_backfill; do
   if [ -z "$_cur" ] || [ "$_cur" = "change-me" ]; then
     _n=16; [ "$_v" != POSTGRES_PASSWORD ] && _n=32
     _val="$(rand $_n)"; printf -v "$_v" '%s' "$_val"
-    if [ -f .env ] && grep -q "^$_v=" .env; then
-      python3 - "$_v" "$_val" <<'PY'
-import re, sys
-v, val = sys.argv[1], sys.argv[2]
-s = open('.env').read()
-open('.env', 'w').write(re.sub(rf'^{v}=.*$', f'{v}={val}', s, flags=re.M))
-PY
-    else
-      printf '%s=%s\n' "$_v" "$_val" >> .env
-    fi
+    env_set "$_v" "$_val"
     log "generated $_v"
   fi
 done
@@ -208,6 +301,9 @@ fi
 # --- 3d+. The Terazu assistant (ADR 0103 decision 19): on when .env names its workspace ------------
 # Its harness runs in its own container, from the control plane's image, and calls the model that
 # workspace chose in Settings › Assistant. With the install's Google key on disk, it reads that too.
+# A .env this script writes names the workspace it makes (default); the container then waits, quietly,
+# until a model it can use is saved there, and starts by itself. A .env that leaves the line blank, as
+# every install made before 5 Dec 2026 does, keeps the assistant off: --update never adds the line.
 if [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
   FILES="$FILES -f docker-compose.assistant.yml"
   if [ -f google_service_account.json ]; then
@@ -231,6 +327,7 @@ if [ -f tls/tls.crt ] || [ -f tls/tls.key ]; then
   if [ -z "${DATADEX_BIND:-}" ]; then
     DATADEX_BIND=127.0.0.1
     printf '\n# Plain HTTP answers on this host only while HTTPS is on (install.sh, ADR 0092).\nDATADEX_BIND=%s\n' "$DATADEX_BIND" >> .env
+    chmod 600 .env
   fi
   export DATADEX_BIND
   HTTPS_ON=1
@@ -247,22 +344,33 @@ if [ -f docker-compose.override.yml ]; then
   log "Operator override on — merging docker-compose.override.yml."
 fi
 
-# --- 3f. License: the control plane refuses to start without one -----------
+# --- 3f. License: a key, or the 14-day trial without one -----------------------
 # A key in ./license.key (as Ontos Research sends it) goes into .env, so updates keep it.
 if [ -z "${ONTOS_LICENSE:-}" ] && [ -f license.key ]; then
   ONTOS_LICENSE="$(tr -d ' \r\n' < license.key)"
-  if grep -q '^ONTOS_LICENSE=' .env; then
-    python3 - "$ONTOS_LICENSE" <<'PY'
-import re, sys
-s = open('.env').read()
-open('.env', 'w').write(re.sub(r'^ONTOS_LICENSE=.*$', 'ONTOS_LICENSE=' + sys.argv[1], s, flags=re.M))
-PY
-  else
-    printf 'ONTOS_LICENSE=%s\n' "$ONTOS_LICENSE" >> .env
-  fi
+  env_set ONTOS_LICENSE "$ONTOS_LICENSE"
   log "License read from ./license.key into .env."
 fi
-[ -n "${ONTOS_LICENSE:-}" ] || die "No license: the control plane will not start without one. Put it in .env as ONTOS_LICENSE=<key>, or in ./license.key next to this script, then run ./install.sh again."
+# Still none, and a person installing at a terminal: asked for, hidden as it is typed, its shape checked; blank starts
+# the trial. Never on --update or a maintenance task, and never without a terminal: those go on without a key.
+if [ -z "${ONTOS_LICENSE:-}" ] && [ "$UPDATE" -eq 0 ] && [ -z "$TASK" ] && [ -t 0 ]; then
+  for _try in 1 2 3; do
+    ask_secret ONTOS_LICENSE "License key from Ontos Research, hidden as you type (blank: start the 14-day trial)"
+    ONTOS_LICENSE="$(printf '%s' "$ONTOS_LICENSE" | tr -d ' \r\n')"
+    if [ -z "$ONTOS_LICENSE" ] || license_shaped "$ONTOS_LICENSE"; then break; fi
+    warn "That isn't the shape of a license key (ONTOS-, then two parts joined by a dot). Paste the whole key."
+    ONTOS_LICENSE=""
+  done
+  if [ -n "$ONTOS_LICENSE" ]; then
+    env_set ONTOS_LICENSE "$ONTOS_LICENSE"
+    log "License saved in .env."
+  fi
+fi
+# No key at all: the control plane runs the 14-day trial, counted from this install's first start, and only an install
+# that never had a key gets one (licensing.py). One line says so; nothing stops.
+if [ -z "${ONTOS_LICENSE:-}" ] && [ -z "$TASK" ]; then
+  log "No license key: Terazu runs a 14-day trial from this install's first start. To add a key later, save it as ./license.key next to this script and run ./install.sh --update."
+fi
 export ONTOS_LICENSE
 
 # --- 3g. Backup, restore and a new secrets key (ROADMAP ruling 62, item 8; ADR 0008) ----------
@@ -327,6 +435,7 @@ unused_path() { # unused_path BASE SUFFIX: BASE+SUFFIX, or BASE-2+SUFFIX… when
   printf '%s\n' "$path"
 }
 write_env_key() { # the key in .env replaced at once: written beside it, then renamed over it
+  # --rotate-key's only use of this host's python3, kept as it is: the rotation's recovery rests on this swap.
   python3 - "$1" <<'PY'
 import os, re, sys
 s = open('.env').read()
@@ -571,6 +680,19 @@ EOF
 EOF
 }
 
+# >>> sample-company (scripts/sample_company_smoke_test.py runs this block)
+# The made-up sample company, Meridian Retail (docs/guides/the-sample-company.md): loaded or removed by a command inside
+# the running control plane, which asks nothing and says what it did. Never part of an install or an update by itself.
+sample_company() { # sample_company load|remove
+  if ! curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" >/dev/null 2>&1; then
+    die "Terazu isn't running here, and the sample needs it running. Start it with ./install.sh --update, then run this again."
+  fi
+  # shellcheck disable=SC2086
+  $COMPOSE $FILES exec -T control-plane python3 apps/api/main.py "sample-$1" < /dev/null \
+    || die "The sample command stopped (above, why). Its log: ./install.sh --logs control-plane"
+}
+# <<< sample-company
+
 if [ -n "$TASK" ]; then
   case "$TASK" in
     backup)
@@ -591,6 +713,8 @@ EOF
       $COMPOSE $FILES logs --tail "${ONTOS_LOG_LINES:-100}" $LOG_SERVICE
       ;;
     rotate-key) rotate_key ;;
+    sample) sample_company load ;;
+    sample-remove) sample_company remove ;;
     support-bundle)
       out="$(support_bundle_now)"
       names_said=""
@@ -610,15 +734,29 @@ fi
 
 # --- 4. LLM reachability preflight ------------------------------------------
 if [ "$SKIP_PREFLIGHT" -eq 0 ] && [ -n "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
-  if [ -n "${DATADEX_OPENAI_RESPONSES_URL:-}${DATADEX_GROQ_URL:-}" ]; then
-    probe="${DATADEX_OPENAI_RESPONSES_URL:-$DATADEX_GROQ_URL}"
-  elif [ "${DATADEX_SEED_LLM_PROVIDER:-openai}" = "groq" ]; then
-    probe="https://api.groq.com/openai/v1/models"
-  else
-    probe="https://api.openai.com/v1/models"
-  fi
+  probe=""; with_key=1
+  case "${DATADEX_SEED_LLM_PROVIDER:-openai}" in
+    openai|groq)
+      if [ -n "${DATADEX_OPENAI_RESPONSES_URL:-}${DATADEX_GROQ_URL:-}" ]; then
+        probe="${DATADEX_OPENAI_RESPONSES_URL:-$DATADEX_GROQ_URL}"
+      elif [ "${DATADEX_SEED_LLM_PROVIDER:-openai}" = "groq" ]; then
+        probe="https://api.groq.com/openai/v1/models"
+      else
+        probe="https://api.openai.com/v1/models"
+      fi ;;
+    # Any other provider's host is only asked whether it answers: its key is sent nowhere from here.
+    claude_code) probe="https://api.anthropic.com/v1/models"; with_key=0 ;;
+    deepseek)    probe="https://api.deepseek.com/models"; with_key=0 ;;
+    gemini)      probe="https://generativelanguage.googleapis.com/v1beta/models"; with_key=0 ;;
+  esac
+fi
+if [ -n "${probe:-}" ]; then
   log "Preflight: probing LLM endpoint…"
-  code="$(curl -sS -o /dev/null -m 8 -w '%{http_code}' -H "Authorization: Bearer ${DATADEX_SEED_LLM_API_KEY}" "$probe" 2>/dev/null || echo 000)"
+  if [ "$with_key" -eq 1 ]; then
+    code="$(curl -sS -o /dev/null -m 8 -w '%{http_code}' -H "Authorization: Bearer ${DATADEX_SEED_LLM_API_KEY}" "$probe" 2>/dev/null || echo 000)"
+  else
+    code="$(curl -sS -o /dev/null -m 8 -w '%{http_code}' "$probe" 2>/dev/null || echo 000)"
+  fi
   if [ "$code" = "000" ]; then
     warn "LLM endpoint NOT reachable from this host ($probe)."
     warn "If egress is blocked, set DATADEX_OPENAI_RESPONSES_URL / DATADEX_GROQ_URL to an in-network endpoint in .env."
@@ -703,17 +841,20 @@ setup_link_base() {
     echo "http://$(hostname -f 2>/dev/null || hostname):${DATADEX_PORT:-8080}"
   fi
 }
-SETUP_LINK=""
+SETUP_LINK=""; LINK_BASE="$(setup_link_base)"
+# Without DATADEX_PUBLIC_URL (or the HTTPS proxy's one name) the address is this host's own name: the summary says so.
+LINK_ASSUMED=0
+if [ -z "${DATADEX_PUBLIC_URL:-}" ] && { [ "$HTTPS_ON" -eq 0 ] || [ -z "${ONTOS_HTTPS_HOST:-}" ]; }; then LINK_ASSUMED=1; fi
 if [ "$healthy" -eq 1 ]; then
   # shellcheck disable=SC2086
-  SETUP_LINK="$($COMPOSE $FILES exec -T control-plane python3 apps/api/main.py setup-link --base-url "$(setup_link_base)" 2>/dev/null | tail -n 1 || true)"
+  SETUP_LINK="$($COMPOSE $FILES exec -T control-plane python3 apps/api/main.py setup-link --base-url "$LINK_BASE" 2>/dev/null | tail -n 1 || true)"
 fi
 
 # --- 7c. Can the agent get out? (founder, 8 Nov 2026: fail loudly on proxy issues) -------------------
-# One request from the secure agent's own container to Google's sign-in and the BigQuery API (the cloud source it
-# reads) and to the model's host, through HTTPS_PROXY when it is set — the same settings its reads use. Printed,
-# never fatal: a host the agent can't reach is said here, with the .env lines that fix it, instead of as a
-# discovery that never ends. The agent checks again each time it starts, and the console's agent card says so.
+# One request from the secure agent's own container to the model's host, and to Google's sign-in and the BigQuery
+# API when this install names Google (5 Dec 2026: no FAIL lines for a source the install doesn't have), through
+# HTTPS_PROXY when it is set — the same settings its reads use. Printed, never fatal: a host the agent can't reach
+# is said here, with the .env lines that fix it, instead of as a discovery that never ends. The agent checks again each time it starts, and the console's agent card says so.
 # >>> egress-check (scripts/agent_egress_smoke_test.py runs this block)
 egress_model_url() { # the model host this install calls, from .env (Settings › Assistant may choose another later)
   if [ -n "${DATADEX_CUSTOM_LLM_URL:-}" ]; then echo "$DATADEX_CUSTOM_LLM_URL"; return; fi
@@ -726,10 +867,23 @@ egress_model_url() { # the model host this install calls, from .env (Settings �
     claude_vertex) echo "${DATADEX_VERTEX_BASE_URL:-https://aiplatform.googleapis.com/}" ;;
   esac
 }
+egress_names_google() { # this install uses Google: its Vertex AI key file, a Vertex project or region, or Claude on Vertex AI
+  [ -f google_service_account.json ] && return 0
+  [ -n "${ANTHROPIC_VERTEX_PROJECT_ID:-}${CLOUD_ML_REGION:-}" ] && return 0
+  [ "$(printf '%s' "${DATADEX_LLM_PROVIDER:-${DATADEX_SEED_LLM_PROVIDER:-}}" | tr '[:upper:]' '[:lower:]')" = claude_vertex ]
+}
 egress_check() {
-  local args=(--host oauth2.googleapis.com --host bigquery.googleapis.com) model out proxy_host
+  local args=() model out proxy_host
+  # Google's sign-in and the BigQuery API only when this install names Google. A BigQuery connection's hosts the
+  # agent checks by itself once the connection is assigned to it, and its card says what it reaches.
+  if egress_names_google; then
+    args+=(--host oauth2.googleapis.com --host bigquery.googleapis.com)
+  else
+    log "Google's hosts aren't checked here: nothing in this install names Google. The agent checks them itself once a BigQuery connection is assigned to it (Settings › Agents)."
+  fi
   model="$(egress_model_url)"
   [ -n "$model" ] && args+=(--url "$model")
+  [ "${#args[@]}" -gt 0 ] || return 0
   log "Checking that the secure agent can reach the hosts it needs${HTTPS_PROXY:+ (through the proxy in HTTPS_PROXY)}…"
   # shellcheck disable=SC2086
   out="$($COMPOSE $FILES exec -T secure-agent python3 agent.py egress-check "${args[@]}" 2>/dev/null)" || out=""
@@ -776,7 +930,28 @@ if [ -n "$SETUP_LINK" ]; then
      ${SETUP_LINK}
   Another one: $COMPOSE $FILES exec control-plane python3 apps/api/main.py setup-link
 EOF
+  if [ "$LINK_ASSUMED" -eq 1 ]; then
+    cat <<EOF
+  Its address, ${LINK_BASE}, is this host's own name (hostname -f): the installer can't tell
+  which address your browser uses for this host. If the link doesn't open, keep the part from
+  /?setup= on and put your address for this host in front of it. To have Terazu's links use that
+  address, set DATADEX_PUBLIC_URL in .env (for example https://terazu.company.com) and run
+  ./install.sh --update.
+EOF
+  fi
 fi
+# The sample company is offered, never loaded: only while this install has no connection yet (or that can't be told).
+# >>> sample-offer (scripts/sample_company_smoke_test.py runs this block)
+connection_count() { # shellcheck disable=SC2086
+  $COMPOSE $FILES exec -T postgres sh -c 'psql -X -q -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT COUNT(*) FROM connections"' 2>/dev/null | tr -d ' \r\n' || true
+}
+if [ "$healthy" -eq 1 ] && case "$(connection_count)" in ""|0) true ;; *) false ;; esac; then
+  cat <<EOF
+
+  Try it on a made-up company first: ./install.sh --sample loads Meridian Retail, invented data to ask the assistant about.
+EOF
+fi
+# <<< sample-offer
 cat <<EOF
 
   Manage:

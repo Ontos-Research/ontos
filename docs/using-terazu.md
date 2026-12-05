@@ -4,6 +4,10 @@ From a fresh install to the first answer in the Terazu assistant's chat, then wh
 Install first ([`README.md`](../README.md)). Several steps are a **workspace owner's** act; the
 first owner, who made their account from the setup link, owns every workspace.
 
+To try the assistant before you connect a database of your own, load the sample company, Meridian
+Retail, a made-up retailer: `./install.sh --sample`. It does steps 1 and 2 below for the sample.
+What it holds and five first questions: [`the-sample-company.md`](the-sample-company.md).
+
 ## Roles
 
 - An **owner** or **admin** runs the workspace.
@@ -32,10 +36,15 @@ In **Estate › Connections**, on the connection's row, click **AI client SQL: o
 **AI client SQL: on**. Without it, every Door call on that connection is refused, the assistant's
 included. A person who manages connections (owners, admins and editors) may switch it.
 
-## 3. Turn on the Terazu assistant
+## 3. Choose the assistant's model
 
-The README's [The Terazu assistant](../README.md#the-terazu-assistant) has the steps: the model
-in Settings › Assistant, `ONTOS_ASSISTANT_WORKSPACE` in `.env`, and `./install.sh --update`.
+A fresh install includes the Terazu assistant. It serves the workspace the install made
+(`default`) and waits until that workspace has a model it can use. If you gave the installer a
+model's API key, that model is already chosen. Otherwise choose the provider and the model in
+**Settings › Assistant**, with its API key where the provider needs one, and save.
+Saving is enough: the assistant starts within seconds, with no `.env` edit and no second installer
+run. The README's [The Terazu assistant](../README.md#the-terazu-assistant) lists the providers.
+
 Then, in that workspace, the Chat is the assistant. Its chats are under **Your chats** in the left
 menu; **+** starts a new one.
 
@@ -64,6 +73,8 @@ Ask a question about your data. What happens:
 
 You can type while it works: the message waits in a queue. **Stop** or **Escape** stops it.
 
+What a person meets in the chat, in full: [`the-assistant-chat.md`](the-assistant-chat.md).
+
 ## 5. Make it last: certify
 
 The first answers are drafts. What makes the next answer a certified one:
@@ -87,13 +98,14 @@ column can't be opened. Every change is in the audit trail.
 ## 7. Other AI clients
 
 Developers can use Claude Code, Codex or another MCP client against the same Door, each with an
-AI-client key of their own: see [`ai-access.md`](ai-access.md).
+AI-client key of their own: see [`ai-access.md`](ai-access.md). Give such an agent the rules in
+[`working-rules-for-ai-clients.md`](working-rules-for-ai-clients.md).
 
 ## A first week
 
 1. Install, connect one real source, and discover it.
 2. Take the Head start, or skip it.
-3. Allow AI client SQL on that source and turn on the assistant.
+3. Allow AI client SQL on that source and choose the assistant's model.
 4. Pick the one number your team argues about most. Ask it, check how the assistant got it, and
    certify the Measure that answers it.
 5. Ask it again. An answer from the certified Measure carries a **Certified figure** badge and its

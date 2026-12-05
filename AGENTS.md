@@ -14,11 +14,12 @@ customer's own Linux host.
 
 | File | Purpose |
 |---|---|
-| `README.md` | Install guide: what to have, check, configure, run, update |
-| `.env.example` | The settings, copied to `.env` before the first run (registry, version, license, model, assistant) |
-| `install.sh` | Generates keys, reads the license, pulls the images, starts the stack, prints the first owner's link; also `--update`, `--backup`, `--restore`, `--rotate-key`, `--support-bundle`, `--logs` |
+| `README.md` | Install guide: what to have, install, the trial and the license key, the sample company, the assistant, update, manage |
+| `INSTALL-WITH-AN-AGENT.md` | Step-by-step instructions for a coding agent asked to install Terazu on the machine it works on |
+| `.env.example` | Every setting, described. The first run of `install.sh` reads the registry and version from it and writes `.env` itself; nobody copies it by hand |
+| `install.sh` | Writes `.env`, generates keys, asks at most for the model's API key and the license key (neither when `model.key` and `license.key` are beside it, or with no terminal), pulls the images, starts the stack, prints the first owner's link; also `--update`, `--sample`, `--sample-remove`, `--backup`, `--restore`, `--rotate-key`, `--support-bundle`, `--logs` |
 | `docker-compose.yml` | The stack: PostgreSQL, the control plane, one secure agent |
-| `docker-compose.*.yml` | Overlays `install.sh` adds when needed: the assistant, Vertex AI's key, a Claude Code token, HTTPS, a proxy's CA |
+| `docker-compose.*.yml` | Overlays `install.sh` adds: the assistant (on a fresh install), and when needed Vertex AI's key, a Claude Code token, HTTPS, a proxy's CA |
 | `Caddyfile` | The HTTPS proxy's configuration |
 | `agent-entrypoint.sh`, `sitecustomize.py` | Mounted into the containers by the compose file |
 | `cosign.pub` | The public key that checks the images' signatures |
@@ -41,8 +42,20 @@ Read next:
 - [`docs/what-is-terazu.md`](docs/what-is-terazu.md): the product in one page
 - [`docs/using-terazu.md`](docs/using-terazu.md): what to do first, step by step (start here to
   advise a user)
+- [`docs/the-sample-company.md`](docs/the-sample-company.md): Meridian Retail, a made-up company
+  to try Terazu on
+- [`docs/the-assistant-chat.md`](docs/the-assistant-chat.md): what a person meets in the
+  assistant's chat
 - [`docs/capabilities.md`](docs/capabilities.md): what is in the console
 - [`docs/ai-access.md`](docs/ai-access.md): connecting AI clients over MCP
+- [`docs/working-rules-for-ai-clients.md`](docs/working-rules-for-ai-clients.md): standing rules
+  for an AI client that works through the Door
+
+## Asked to install Terazu?
+
+Follow [`INSTALL-WITH-AN-AGENT.md`](INSTALL-WITH-AN-AGENT.md) from top to bottom. No key passes
+through the chat: the person saves the license key and the model's API key in files, and you never
+open `.env`, `license.key` or `model.key`.
 
 ## Rules for agents working against a running install
 
@@ -58,4 +71,8 @@ Read next:
   audit trail.
 - **What an agent records is a draft.** A note (a rule, a finding, an accepted query) is used at
   once, marked as not confirmed, until a person confirms it.
-- **The license is checked offline.** There is no phone-home.
+- **The license is checked offline.** There is no phone-home. Without a license key an install
+  runs a 14-day trial; after it, the assistant, the Door's calls and runs are refused with one
+  sentence until a key from Ontos Research is added.
+- **Follow the working rules.** An AI client working through the Door follows
+  [`docs/working-rules-for-ai-clients.md`](docs/working-rules-for-ai-clients.md).
