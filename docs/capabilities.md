@@ -1,58 +1,74 @@
-# Capability map
+# What is in the console
 
-What you can do with a running Ontos instance, grouped by activity. Everything below is
-driven from the operator console; most of it is also reachable by AI assistants over MCP
-(see [`ai-access.md`](ai-access.md)).
+What a running Terazu offers, by where it sits in the console. The console opens at `/operator`.
+A workspace shows the **Essentials** app mode unless an owner or admin chose another in
+**Settings › Workspace › App mode**. Essentials shows Home, Estate, Ontology, Door and Your chats;
+the other modes show more (below).
 
-## See your estate
+## Home
 
-- **Estate census** — one sweep that inventories systems, assets, and their relationships,
-  and reports coverage honestly: what was read, what was skipped, what is unreachable.
-- **Schema discovery** — tables, columns, types, keys pulled through the secure agent.
-- **Query-log discovery** — mine the database's own query history for real usage: which
-  tables are actually joined, which columns actually filter, what the business actually asks.
-- **Profiling and preview** — row counts, distributions, null rates, sampled rows; the
-  evidence base for grain and key claims.
-- **Join graph** — the estate's real join topology, mined from evidence rather than declared.
+The first screen. It shows the questions asked of your data and how many can be answered today,
+what waits on you (**Needs you**), what to do next, and what Terazu found per system. With nothing
+connected it opens on **Connect a source**. After a first discovery it offers the **Head start**.
 
-## Build the semantic contract
+## Estate: your sources
 
-- **Ontology** — business objects and concepts with properties, bound to physical tables and
-  columns; grains and valid joins are recorded claims, not assumptions.
-- **Links** — typed relationships between objects, each carrying its evidence.
-- **Measures** — governed metric definitions (what we count when we say "active"), certified
-  and versioned like everything else.
-- **Vocabulary** — synonyms and business terms, so "member", "subscriber", and "policyholder"
-  resolve to one governed meaning.
-- **Definition versioning** — git-style history for every definition: diff any two versions,
-  revert, and see exactly what a certification was granted against.
+- **Connections.** One per source, each assigned to a secure agent: Oracle, SQL Server,
+  PostgreSQL, BigQuery, Apache Airflow and Informatica Cloud (IDMC), among others. Each has
+  **Test**, **Discover**, **Query history** (off until an owner or admin turns it on) and
+  **AI client SQL** (off until a person who manages connections turns it on).
+- **Import model, packages or reports.** Power BI or Analysis Services tabular models, SSIS
+  packages and Cognos Framework Manager models, read as files. Metadata only, never rows.
+- **Catalog.** Every table, view, procedure, report and query pattern Terazu read, with search,
+  its columns, its owner, a preview, and a table's or column's classification (Top Secret, Secret,
+  Restricted, Public).
+- **Screening.** Terazu looks for personal data by fixed rules, never a model: by column name at
+  discovery, and by value inside the secure agent on the rows it samples. Only the kind found and
+  how many values matched leave the agent.
 
-## Govern it
+## Ontology: what the data means
 
-- **Certification lifecycle** — proposals carry evidence; humans certify; trust decays and
-  must be re-earned; revocation stops serving immediately and is disclosed, never silent.
-- **Provenance everywhere** — every claim links to the evidence that supports (or
-  contradicts) it, and to the human decision that blessed it.
-- **Access control** — role-based permissions, workspace scoping, secrets management, and
-  least-privilege service accounts for machine access.
-- **Data health** — quality checks with a ledger: critical findings block, warnings advise;
-  incidents can be raised straight from failing runs.
-- **Audit** — every consequential action, human or AI, lands in a searchable audit trail.
+- **Objects.** One row per business thing, bound to the tables that hold it, with **Needs you**
+  (each thing's one decision, the most-read first), **Certified** and **All**. Links between Objects
+  say how they join.
+- **Measures.** What a number counts or totals, which rows it keeps, its breakdowns and its date.
+  A person certifies a Measure; a certified Measure is what answers are served from.
+- **Learned.** Every rule, finding and accepted query that people and agents recorded, drafts and
+  confirmed, with **Confirm**, **Edit** and **Remove**. A finding can be measured again.
 
-## Ask it
+## Door: AI access
 
-- **Governed chat** — conversational access to the contract in the console, with the same
-  citation and abstention rules as everything else.
-- **Answers** — business questions answered *from certified knowledge only*: figures come
-  with citations and confidence; questions the contract cannot support get a named
-  abstention plus a demand signal for the data team.
-- **Lineage** — trace any run, task, or answer back through what it read and why.
-- **MCP access** — connect Claude Code or another MCP client directly to a running instance,
-  authenticated and read-only ([`ai-access.md`](ai-access.md)).
+- **Overview.** Whether the Door is closed (the default) or open, which columns and tables are
+  open to the hosted model, which closed columns only hold labels, the local model, what each chat
+  is allowed (**Allowed in chats**, with **Stop**), and where AI clients may run SQL.
+- **Agents and keys.** Make an AI-client key per developer or agent, see when it was last used,
+  revoke it.
+- **Trail.** Every Door call, newest first: who asked, what came back, and why it was answered,
+  withheld or refused. Owners and admins read each call whole; everyone else sees it masked.
 
-## Supporting runtime
+## The chat
 
-- **Connectors** — Oracle (Instant Client bundled, legacy verifiers included), SQL Server
-  (ODBC 18), PostgreSQL — all through the secure agent; data stays in your network.
-- **Tasks and pipelines** — a working data-movement runtime with runs, retries, failure
-  explanation, and lineage. Deliberately kept as supporting infrastructure, not the product.
+Where the Terazu assistant is set up (one workspace per install), the Chat is the assistant, for
+editors, admins and owners: see [`using-terazu.md`](using-terazu.md). Viewers, and every other
+workspace, use the classic chat, which answers from what is certified and says why when it can't.
+
+## Settings
+
+- **Workspace:** your account, the workspace picker, **New workspace**, the app mode.
+- **Access:** members and roles, invites, sign-in links, single sign-on (OIDC), SCIM provisioning,
+  the sign-in policy, the certification policy.
+- **Assistant:** the model provider, model and key; what the model may see from each source.
+- **Usage, Agents, Audit, Feedback, Appearance.** The audit trail is a hash chain; owners and
+  admins download it and an access review, and can stream it to a SIEM.
+
+## Other app modes
+
+**Standard** also shows Pipelines & ETL (Tasks, Pipelines, Scheduling: a data-movement runtime
+kept as supporting infrastructure) and Check results. **Everything** hides nothing: it adds the
+Monitor dashboards, Domains, the estate map and question coverage. Hiding a screen deletes
+nothing.
+
+## AI clients
+
+Claude Code, Codex or any MCP client reach the same Door with an AI-client key: see
+[`ai-access.md`](ai-access.md).
