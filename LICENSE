@@ -1,16 +1,61 @@
-Ontos — Proprietary License
+Terazu Software License
 Copyright (c) 2026 Ontos Research. All rights reserved.
 
-This repository contains deployment tooling and documentation for Ontos, a
-proprietary software product. The Ontos container images referenced herein
-(published to ghcr.io/ontos-research/*) are licensed, not open source.
+This license covers Terazu: its container images, published under
+ghcr.io/ontos-research/, and the install kit in this repository (the scripts,
+settings files and documents). "You" means the person or organisation that
+installs or uses Terazu. Some file names and settings keep the product's earlier
+name, Ontos.
 
-You may use this tooling solely to install, run, and operate Ontos under a valid
-license or evaluation agreement issued by Ontos Research. You may NOT, without
-prior written permission: redistribute the images or tooling; decompile, reverse-
-engineer, or attempt to derive the source of the images; or use them beyond the
-scope of your agreement.
+1. Free trial. You may install Terazu and use it inside your own organisation,
+   free of charge, for 14 days from the first start of an installation, to decide
+   whether it suits you. No license key is needed for the trial.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. Contact Ontos
-Research for licensing terms. This notice is a placeholder — replace with your
-executed commercial license / EULA before external distribution.
+2. Use after the trial. To keep using an installation after its trial you need a
+   license key from Ontos Research. The key, and any written agreement or order
+   that came with it, set the term, the price and any limits. Where that
+   agreement and this text disagree, the agreement wins.
+
+3. What you may do. During the trial, and while you hold a valid key, you may run
+   Terazu on machines you control, connect it to your own data sources, make the
+   copies needed to run and back it up, and change the kit's scripts and settings
+   files for your own installation.
+
+4. What you may not do. You may not: give, sell, rent or host Terazu for anyone
+   outside your organisation; remove or get around the license check or the
+   trial's end; decompile or reverse engineer the images, except where the law
+   gives you that right whatever a license says; remove copyright or license
+   notices; or use Terazu to build a competing product.
+
+5. Your data stays yours. Terazu runs on your machines. Ontos Research receives
+   none of your data, questions or answers by running Terazu, and Terazu does not
+   report your usage to Ontos Research. Data leaves your installation only where
+   you configure it to: for example to the AI model provider you choose, under
+   that provider's own terms.
+
+6. Feedback. If you send Ontos Research suggestions or reports about Terazu,
+   Ontos Research may use them to improve the product without owing you anything.
+   A support file you choose to send holds counts and timings, not your data, as
+   the kit's documents describe.
+
+7. Ownership. Terazu is licensed, not sold. Ontos Research keeps every right in
+   it that this license does not give you. Open-source components inside the
+   images stay under their own licenses; a list ships with each release.
+
+8. No warranty. Terazu is provided "as is". To the extent the law allows, Ontos
+   Research gives no warranty of any kind, including that Terazu is fit for a
+   particular purpose, free of errors, or that its answers are correct. You are
+   responsible for checking results before you rely on them.
+
+9. Limit of liability. To the extent the law allows, Ontos Research is not liable
+   for indirect or consequential loss, lost profit or lost data, and its total
+   liability under this license is limited to what you paid for Terazu in the 12
+   months before the claim, or 100 US dollars during a free trial.
+
+10. Ending. This license ends when the trial ends without a key, when a key
+    expires and is not renewed, or when you break these terms and do not put it
+    right within 30 days of being told. When it ends you stop using Terazu. Your
+    data remains in your own database; nothing in Terazu deletes it.
+
+11. Contact. License keys, questions and notices:
+    https://terazu.pages.dev/contact

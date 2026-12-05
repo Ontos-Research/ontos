@@ -385,7 +385,7 @@ fi
 # No key at all: the control plane runs the 14-day trial, counted from this install's first start, and only an install
 # that never had a key gets one (licensing.py). One line says so; nothing stops.
 if [ -z "${ONTOS_LICENSE:-}" ] && [ -z "$TASK" ]; then
-  log "No license key: Terazu runs a 14-day trial from this install's first start. To add a key later, save it as ./license.key next to this script and run ./install.sh --update."
+  log "No license key: Terazu runs a 14-day trial from this install's first start. To add a key later, save it as ./license.key next to this script and run ./install.sh --update. To get one, contact Ontos Research: https://terazu.pages.dev/contact"
 fi
 export ONTOS_LICENSE
 

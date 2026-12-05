@@ -438,4 +438,4 @@ docker compose -f docker-compose.yml -f docker-compose.assistant.yml down -v   #
 
 The Terazu images are licensed software, not open source: see [LICENSE](LICENSE). They are free to
 download and to try for 14 days; after the trial, a license key from Ontos Research is needed to
-go on. For a license key, a new version or support, contact Ontos Research.
+go on. For a license key, a renewal or support, contact Ontos Research: https://terazu.pages.dev/contact
