@@ -1,4 +1,4 @@
-# The Ontos assistant (ADR 0103 decision 19): the console's Chat driving an agent harness that reaches your data only
+# The Terazu assistant (ADR 0103 decision 19): the console's Chat driving an agent harness that reaches your data only
 # through the Door, with permission cards, results only you see, and notes recorded as it works.
 #
 # install.sh includes this overlay when .env names the assistant's workspace:

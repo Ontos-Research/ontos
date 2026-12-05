@@ -7,7 +7,7 @@
 #     DATADEX_BIND=127.0.0.1);
 #   * the control plane tells browsers to keep to HTTPS (HSTS) and marks its session cookie Secure.
 #
-# The proxy runs as uid 10001, like the Ontos images, on a read-only filesystem with no
+# The proxy runs as uid 10001, like the Terazu images, on a read-only filesystem with no
 # capabilities beyond the one its binary is stamped with; the certificate and key must be readable
 # by that uid (install.sh sets their owner).
 services:

@@ -37,13 +37,13 @@ services:
       # they connect through the remote MCP door with an AI-client key.
       DATADEX_GATEWAY_TOKEN: ${DATADEX_GATEWAY_TOKEN:?set DATADEX_GATEWAY_TOKEN in .env (install.sh generates it)}
       PORT: "8080"
-      # HSTS (ADR 0092): set to 1 when HTTPS ends in front of Ontos, at your load balancer or with the
+      # HSTS (ADR 0092): set to 1 when HTTPS ends in front of Terazu, at your load balancer or with the
       # HTTPS overlay (docker-compose.https.yml sets it).
       DATADEX_HSTS: ${DATADEX_HSTS:-}
       # License key (Ed25519). The control plane refuses to start without a valid,
       # current one. Issued by Ontos Research; also mountable at /app/license.key.
       ONTOS_LICENSE: ${ONTOS_LICENSE:-}
-      # Where Settings › Feedback's "Send to Ontos" email is addressed. No default: unset, the console says so.
+      # Where Settings › Feedback's "Send to Terazu" email is addressed. No default: unset, the console says so.
       ONTOS_SUPPORT_EMAIL: ${ONTOS_SUPPORT_EMAIL:-}
       # LLM base-URL overrides (deployment-level). Blank => provider public API.
       # Point these at an in-network / in-region OpenAI-compatible endpoint if
@@ -104,8 +104,8 @@ services:
       # The only model providers and hosts any workspace may use (ROADMAP ruling 61 item 5; blank: any).
       DATADEX_MODEL_PROVIDERS: ${DATADEX_MODEL_PROVIDERS:-}
       DATADEX_MODEL_HOSTS: ${DATADEX_MODEL_HOSTS:-}
-      # The providers you vouch run inside your network: only their models read a column classified
-      # Restricted or above (ROADMAP ruling 62 item 6, ADR 0093; blank: none is local).
+      # The providers you vouch run inside your network: a model of these may serve the Door's local
+      # model; none reads a column classified Restricted or above (ADR 0093, ADR 0112; blank: none is local).
       DATADEX_LOCAL_MODEL_PROVIDERS: ${DATADEX_LOCAL_MODEL_PROVIDERS:-}
       # Claude on Google Cloud Vertex AI (Settings → Assistant → "Claude on Vertex AI"): the variables
       # Claude Code's own Vertex mode reads. Blank project = the one the credentials name; blank

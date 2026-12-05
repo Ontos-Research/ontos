@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ontos self-hosted installer — one command to a running control plane + agent.
+# Terazu self-hosted installer — one command to a running control plane + agent.
 #
 # Three ways to run:
 #   * From the repo (online): builds the images from source.
@@ -14,12 +14,12 @@
 #   --registry        force registry mode (docker compose pull from ONTOS_REGISTRY)
 #   --skip-preflight  don't probe the LLM endpoint
 #   --no-build        (build mode) start without rebuilding images
-# On an installed Ontos (README "Backup, restore and a new secrets key"):
+# On an installed Terazu (README "Backup, restore and a new secrets key"):
 #   --backup [--to DIR]        one file: the database's pg_dump and its manifest (never the key)
 #   --restore FILE [--yes]     that backup back, checked before it replaces anything
 #   --rotate-key [--yes]       a backup, then every stored secret sealed with a new key
 #   --support-bundle [--with-names] [--to DIR]
-#                              one file to email Ontos's support: counts, kinds and timings, never a
+#                              one file to email Terazu's support: counts, kinds and timings, never a
 #                              value, SQL, question or answer (README "The support bundle")
 #   --logs [SERVICE]           the last lines a service logged (assistant, control-plane, secure-agent, postgres)
 set -euo pipefail
@@ -55,7 +55,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -n "$TASK" ] && [ ! -f "$SCRIPT_DIR/.env" ]; then
-  die "--$TASK works on an installed Ontos, and there is no .env here: run ./install.sh first."
+  die "--$TASK works on an installed Terazu, and there is no .env here: run ./install.sh first."
 fi
 
 # --- 1. Detect container engine + compose ----------------------------------
@@ -124,7 +124,7 @@ else
     esac
   fi
   ask ONTOS_LICENSE "License key from Ontos Research (paste it; blank if it is in ./license.key)" ""
-  # Settings › Feedback's "Send to Ontos" writes an email to this address; there is no default.
+  # Settings › Feedback's "Send to Terazu" writes an email to this address; there is no default.
   ask ONTOS_SUPPORT_EMAIL "Support address that people's feedback is emailed to (blank to set later in .env)" ""
   ONTOS_REGISTRY="${ONTOS_REGISTRY:-}"; ONTOS_VERSION="${ONTOS_VERSION:-local}"
   if [ "$MODE" = registry ]; then
@@ -205,7 +205,7 @@ if [ -f google_service_account.json ]; then
   log "Google service account key on — mounting ./google_service_account.json for Claude on Vertex AI."
 fi
 
-# --- 3d+. The Ontos assistant (ADR 0103 decision 19): on when .env names its workspace ------------
+# --- 3d+. The Terazu assistant (ADR 0103 decision 19): on when .env names its workspace ------------
 # Its harness runs in its own container, from the control plane's image, and calls the model that
 # workspace chose in Settings › Assistant. With the install's Google key on disk, it reads that too.
 if [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
@@ -213,7 +213,7 @@ if [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
   if [ -f google_service_account.json ]; then
     FILES="$FILES -f docker-compose.assistant-vertex.yml"
   fi
-  log "Ontos assistant on for workspace '${ONTOS_ASSISTANT_WORKSPACE}' (its log: ./install.sh --logs assistant)."
+  log "Terazu assistant on for workspace '${ONTOS_ASSISTANT_WORKSPACE}' (its log: ./install.sh --logs assistant)."
 fi
 
 # --- 3d''. HTTPS in front of the console, with your certificate (ADR 0092) ------------
@@ -266,7 +266,7 @@ fi
 export ONTOS_LICENSE
 
 # --- 3g. Backup, restore and a new secrets key (ROADMAP ruling 62, item 8; ADR 0008) ----------
-# On an installed Ontos, then exit. The metadata database is the bundled postgres service's; the
+# On an installed Terazu, then exit. The metadata database is the bundled postgres service's; the
 # work runs inside the images (pg_dump in postgres, the checks in the control plane's), so this host
 # needs only the container engine. The secrets key is never in a backup.
 sha256_of() {
@@ -429,9 +429,9 @@ support_bundle_now() { # the support bundle's path on stdout; progress on stderr
 restore_from() {
   local file="$1" want have then_v now_v db stamp scratch kept
   [ -f "$file" ] || die "No backup at $file."
-  # 1. The archive is the one the manifest describes, from an Ontos no newer than this one.
+  # 1. The archive is the one the manifest describes, from a Terazu no newer than this one.
   tar -C "$WORK" -xf "$file" manifest.json metadata.dump 2>/dev/null \
-    || die "$file isn't an Ontos backup: it holds no manifest.json and metadata.dump. Nothing was touched."
+    || die "$file isn't a Terazu backup: it holds no manifest.json and metadata.dump. Nothing was touched."
   want="$(manifest_value sha256 "$WORK/manifest.json")"
   have="$(sha256_of "$WORK/metadata.dump")"
   [ -n "$want" ] && [ "$want" = "$have" ] \
@@ -439,7 +439,7 @@ restore_from() {
   then_v="$(manifest_value ontos_version "$WORK/manifest.json")"
   now_v="$(image_version)"
   if is_later_release "$then_v" "$now_v"; then
-    die "This backup is from Ontos $then_v, newer than this one ($now_v): restore it with $then_v or later. Nothing was touched."
+    die "This backup is from Terazu $then_v, newer than this one ($now_v): restore it with $then_v or later. Nothing was touched."
   fi
   postgres_up
   db="$(db_name)"
@@ -449,7 +449,7 @@ restore_from() {
   # 2. Say what it replaces, and ask.
   cat >&2 <<EOF
 
-  The backup: made $(manifest_value created_at "$WORK/manifest.json") by Ontos ${then_v:-unknown}, $(manifest_value workspaces "$WORK/manifest.json") workspace(s), $(manifest_value users "$WORK/manifest.json") account(s), $(manifest_value audit_events "$WORK/manifest.json") audit record(s).
+  The backup: made $(manifest_value created_at "$WORK/manifest.json") by Terazu ${then_v:-unknown}, $(manifest_value workspaces "$WORK/manifest.json") workspace(s), $(manifest_value users "$WORK/manifest.json") account(s), $(manifest_value audit_events "$WORK/manifest.json") audit record(s).
   It replaces the database in use ($db). That one is kept, renamed $kept, until you remove it.
   The control plane stops meanwhile.
 
@@ -514,7 +514,7 @@ EOF
 rotate_key() {
   local backup stamp new_key old_file
   [ -n "${DATADEX_SECRETS_KEY:-}" ] && [ "${DATADEX_SECRETS_KEY}" != "change-me" ] \
-    || die "There is no secrets key in .env to rotate from: secrets are stored in plaintext. Set DATADEX_SECRETS_KEY and run ./install.sh --update; Ontos encrypts them at start."
+    || die "There is no secrets key in .env to rotate from: secrets are stored in plaintext. Set DATADEX_SECRETS_KEY and run ./install.sh --update; Terazu encrypts them at start."
   cat >&2 <<EOF
 
   This takes a backup, stops the control plane for about a minute, seals every stored secret
@@ -598,7 +598,7 @@ EOF
       cat <<EOF
 
   ✅ Support bundle: $out
-     Email it to Ontos's support. It holds counts, kinds and timings: no value from your data, no
+     Email it to Terazu's support. It holds counts, kinds and timings: no value from your data, no
      SQL, no question or answer, no person, key or token${names_said}.
      It's plain JSON, so read it before you send it (deploy/README.md, "The support bundle").
 
@@ -763,7 +763,7 @@ egress_check() {
 verb=$([ "$UPDATE" -eq 1 ] && echo "updated" || echo "up")
 cat <<EOF
 
-  ✅ Ontos is ${verb}.
+  ✅ Terazu is ${verb}.
      Console : $([ "$HTTPS_ON" -eq 1 ] && echo "https://<this-host>:${DATADEX_HTTPS_PORT:-443}/operator" || echo "http://<this-host>:${DATADEX_PORT:-8080}/operator")
      Health  : ${url}
      Agent   : bundled secure-agent (Oracle + SQL Server drivers baked in)

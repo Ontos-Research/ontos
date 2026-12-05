@@ -1,4 +1,4 @@
-# The Ontos assistant on Claude on Vertex AI with the install's own Google key (docker-compose.vertex.yml).
+# The Terazu assistant on Claude on Vertex AI with the install's own Google key (docker-compose.vertex.yml).
 #
 # install.sh includes this overlay when both the assistant is on (ONTOS_ASSISTANT_WORKSPACE) and
 # ./google_service_account.json exists: the assistant's container reads the same key the control plane does.
