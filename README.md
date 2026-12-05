@@ -149,6 +149,8 @@ Without a license key, a new install works fully for 14 days from its first star
 **Connections** page says how many days are left, and in the last 3 days a warning under the
 header says so too.
 
+To get a key, contact Ontos Research: https://terazu.pages.dev/contact
+
 To add a key, save it as `license.key` next to `install.sh` and run:
 
 ```bash
