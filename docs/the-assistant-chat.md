@@ -54,6 +54,11 @@ filled in (above).
   Your decisions show in the chat as small lines, not as messages you typed.
 - **What this chat holds** shows above the message box ("Allowed for this chat: …") with **Stop**.
   **Door › Overview › Allowed in chats** lists every chat's; an owner or admin can stop any of them there.
+- **When it doesn't ask.** Some models end an answer with "I would need those columns opened" and make no card. When
+  an answer ends without its figure, the chat shows one line above the message box: "The Door kept these from the
+  assistant: …", naming the columns it kept back in this chat. **Let it see them for this chat** allows them for this
+  chat only and asks the assistant to go on; **Not now** hides the line. Nothing is allowed until you press, and a
+  classified column is never offered.
 
 ## Stopping it, and queueing a message
 
