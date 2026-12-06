@@ -7,7 +7,7 @@
 #   * From a registry (GHCR): pulls prebuilt images (ONTOS_REGISTRY in .env, or in .env.example on a first run).
 # The mode is auto-detected; override with --offline / --build / --registry.
 #
-# Usage:  ./install.sh [--update] [--offline|--build|--registry] [--skip-preflight] [--no-build]
+# Usage:  ./install.sh [--update|--start] [--offline|--build|--registry] [--skip-preflight] [--no-build]
 #   --update          reuse existing .env + data, refresh images, recreate containers
 #   --offline         force offline mode (load images.tar.gz, no build)
 #   --build           force build mode (compile images from the repo)
@@ -23,9 +23,10 @@
 #                              value, SQL, question or answer (README "The support bundle")
 #   --logs [SERVICE]           the last lines a service logged (assistant, control-plane, secure-agent, postgres)
 #   --sample                   load Meridian Retail, a made-up sample company, to try the assistant on (asks nothing)
-#   --sample-remove            take the sample company away again (docs/guides/the-sample-company.md)
-#   --status                   what runs: every container of this install, the assistant's included
-#   --stop                     stop the install and keep every byte of its data (start again: ./install.sh --update)
+#   --sample-remove            take the sample company away again (its guide: the-sample-company.md)
+#   --status                   the console's address, health, version, license, the assistant's model, then every container
+#   --stop                     stop the install and keep every byte of its data (start again: ./install.sh --start)
+#   --start                    start what is installed again, downloading nothing (after --stop or a restart)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,7 +36,7 @@ log()  { printf '\033[1;36m[ontos]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[ontos]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[ontos]\033[0m %s\n' "$*" >&2; exit 1; }
 
-MODE=""; UPDATE=0; SKIP_PREFLIGHT=0; BUILD_FLAG="--build"; FORCE_RECREATE=""
+MODE=""; UPDATE=0; START=0; SKIP_PREFLIGHT=0; BUILD_FLAG="--build"; FORCE_RECREATE=""
 TASK=""; RESTORE_FILE=""; BACKUP_DIR=""; ASSUME_YES=0; SUPPORT_NAMES=""; LOG_SERVICE=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -43,6 +44,7 @@ while [ $# -gt 0 ]; do
     --build)    MODE=build ;;
     --registry) MODE=registry ;;
     --update)  UPDATE=1; FORCE_RECREATE="--force-recreate" ;;
+    --start)   START=1 ;;
     --skip-preflight) SKIP_PREFLIGHT=1 ;;
     --no-build) BUILD_FLAG="" ;;
     --backup)     TASK=backup ;;
@@ -57,13 +59,19 @@ while [ $# -gt 0 ]; do
     --sample-remove) TASK=sample-remove ;;
     --status)        TASK=status ;;
     --stop)          TASK=stop ;;
-    -h|--help) sed -n '2,28p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "Unknown argument: $1" ;;
   esac
   shift
 done
 if [ -n "$TASK" ] && [ ! -f "$SCRIPT_DIR/.env" ]; then
   die "--$TASK works on an installed Terazu, and there is no .env here: run ./install.sh first."
+fi
+# --start: what is installed, started again with its own .env and images: nothing downloaded, loaded or built, no
+# container recreated. It goes the update's way through .env (asks nothing), and stops short of the update's downloads.
+if [ "$START" -eq 1 ]; then
+  [ "$UPDATE" -eq 0 ] || die "--start and --update are two ways to start: --update downloads the images again first, --start doesn't. Choose one."
+  UPDATE=1; FORCE_RECREATE=""
 fi
 
 # --- 1. Detect container engine + compose ----------------------------------
@@ -78,6 +86,12 @@ elif command -v podman-compose >/dev/null 2>&1; then
 else
   die "No container engine found. Install Docker (with the compose plugin) or Podman."
 fi
+# The compose tool's own progress lines (Pulling, Creating, Stopping, Removing: one line each, 30 and more) say nothing a
+# person needs when no terminal shows them redrawn in place: then they are left out with the tool's own quiet mode, where
+# it has one (Docker Compose v2's --progress quiet; asked of the tool, never guessed from its version). Its errors are
+# still printed in full. At a terminal, and with a tool that has no quiet mode, its output is as it always was.
+COMPOSE_QUIET=""
+if [ ! -t 1 ] && $COMPOSE --progress quiet version >/dev/null 2>&1; then COMPOSE_QUIET="--progress quiet"; fi
 
 # --- 2. Resolve mode (offline vs build) ------------------------------------
 # The public kit names its registry and image version in .env.example. On a first run (no .env yet) they are
@@ -99,7 +113,7 @@ case "$MODE" in
   offline|registry) FILES="-f docker-compose.yml"; BUILD_FLAG="" ;;
   build) FILES="-f docker-compose.yml -f docker-compose.build.yml" ;;
 esac
-log "Engine: ${COMPOSE} · mode: ${MODE}$([ "$UPDATE" -eq 1 ] && echo ' · update')"
+log "Engine: ${COMPOSE} · mode: ${MODE}$([ "${START:-0}" -eq 1 ] && echo ' · start' || { [ "$UPDATE" -eq 1 ] && echo ' · update'; })"
 
 rand() { openssl rand -hex "${1:-16}" 2>/dev/null || od -An -tx1 -N"${1:-16}" /dev/urandom | tr -d ' \n'; }
 # A question is asked only at a terminal, and never for a value the environment already gives.
@@ -153,18 +167,19 @@ env_set() { # env_set NAME VALUE: each NAME= line in .env takes VALUE, or the li
 # --- 3. Configure .env -----------------------------------------------------
 DATADEX_PORT="${DATADEX_PORT:-8080}"
 if [ "$UPDATE" -eq 1 ]; then
-  [ -f .env ] || die "--update needs an existing .env — run ./install.sh first."
+  [ -f .env ] || die "--$([ "${START:-0}" -eq 1 ] && echo start || echo update) needs an existing .env — run ./install.sh first."
   set -a; . ./.env; set +a
   log "Reusing existing .env (data volume preserved)."
   # --update keeps the version .env names. A kit pulled since may name a newer one: said, with the one line to change,
-  # never changed here (an install moves to another version only when its operator says so).
+  # never changed here (an install moves to another version only when its operator says so). --start downloads nothing.
   _kit_version=""
-  [ -f .env.example ] && _kit_version="$(sed -n 's/^ONTOS_VERSION=//p' .env.example 2>/dev/null | head -n 1 || true)"
+  [ -f .env.example ] && [ "${START:-0}" -eq 0 ] && _kit_version="$(sed -n 's/^ONTOS_VERSION=//p' .env.example 2>/dev/null | head -n 1 || true)"
   if [ -n "$_kit_version" ] && [ -n "${ONTOS_VERSION:-}" ] && [ "$_kit_version" != "$ONTOS_VERSION" ]; then
     warn "This kit names version $_kit_version and this install's .env pins $ONTOS_VERSION: the update keeps $ONTOS_VERSION. To move to $_kit_version, set ONTOS_VERSION=$_kit_version in .env and run ./install.sh --update again."
   fi
 elif [ -f .env ]; then
-  log ".env exists — reusing it (delete it to reconfigure)."
+  # Never "delete it": .env holds DATADEX_SECRETS_KEY, the one key that reads every stored secret.
+  [ -n "$TASK" ] || log ".env is kept as it is. To change a setting, edit .env and run ./install.sh --update."
   set -a; . ./.env; set +a
 else
   log "First run — configuring .env"
@@ -262,6 +277,9 @@ ONTOS_VERSION=$ONTOS_VERSION
 ONTOS_ASSISTANT_WORKSPACE=$ONTOS_ASSISTANT_WORKSPACE
 DATADEX_AUDIT_RETENTION_DAYS=400
 EOF
+  # An address given for this first run (DATADEX_BIND=127.0.0.1: this host only) is kept, so an update, a start and
+  # the links printed later use it too, and plain HTTP never opens to the network again by itself.
+  [ -z "${DATADEX_BIND:-}" ] || printf 'DATADEX_BIND=%s\n' "$DATADEX_BIND" >> .env
   chmod 600 .env
   log "Wrote .env (secrets generated, mode 600)."
 fi
@@ -320,7 +338,13 @@ if [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
   if [ -f google_service_account.json ]; then
     FILES="$FILES -f docker-compose.assistant-vertex.yml"
   fi
-  log "Terazu assistant on for workspace '${ONTOS_ASSISTANT_WORKSPACE}' (its log: ./install.sh --logs assistant)."
+  # Said on an install, an update or a start only. "On" only with a model key in .env: without one the assistant waits
+  # for the model a person chooses in Settings › Assistant, and this line never says it answers before that.
+  if [ -z "$TASK" ] && [ -n "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
+    log "Terazu assistant on for workspace '${ONTOS_ASSISTANT_WORKSPACE}' (its log: ./install.sh --logs assistant)."
+  elif [ -z "$TASK" ]; then
+    log "Terazu assistant set up for workspace '${ONTOS_ASSISTANT_WORKSPACE}': it answers once a model is chosen in Settings › Assistant (its log: ./install.sh --logs assistant)."
+  fi
 fi
 
 # --- 3d''. HTTPS in front of the console, with your certificate (ADR 0092) ------------
@@ -432,6 +456,90 @@ wait_healthy() {
     sleep 3
   done
   return 1
+}
+# >>> console-status (scripts/install_one_command_smoke_test.py runs this block)
+# The console's address as a browser reaches it: DATADEX_PUBLIC_URL; else the HTTPS address while HTTPS is on (plain
+# HTTP then answers on this host only); else http://localhost:<port> when plain HTTP answers on this host only
+# (DATADEX_BIND a loopback address, where this host's own name may not reach it: the first-hour walk, 6 Dec 2026);
+# else this host's own name and plain HTTP port. The setup link starts with it, and the control plane's setup-link
+# command, told the port and the bind by the compose file, makes the same localhost link by itself.
+setup_link_base() {
+  if [ -n "${DATADEX_PUBLIC_URL:-}" ]; then
+    echo "${DATADEX_PUBLIC_URL%/}"
+  elif [ "${HTTPS_ON:-0}" -eq 1 ]; then
+    local port="${DATADEX_HTTPS_PORT:-443}"
+    echo "https://${ONTOS_HTTPS_HOST:-$(hostname -f 2>/dev/null || hostname)}$([ "$port" = 443 ] || echo ":$port")"
+  else
+    case "${DATADEX_BIND:-}" in
+      127.*|localhost|::1|"[::1]") echo "http://localhost:${DATADEX_PORT:-8080}" ;;
+      *) echo "http://$(hostname -f 2>/dev/null || hostname):${DATADEX_PORT:-8080}" ;;
+    esac
+  fi
+}
+link_assumed() { # the address above is this host's own name (hostname -f), which a browser may not know
+  [ -z "${DATADEX_PUBLIC_URL:-}" ] || return 1
+  if [ "${HTTPS_ON:-0}" -eq 1 ]; then [ -z "${ONTOS_HTTPS_HOST:-}" ]; return; fi
+  case "${DATADEX_BIND:-}" in 127.*|localhost|::1|"[::1]") return 1 ;; esac
+  return 0
+}
+json_text() { # json_text NAME: the text value of NAME in the one-line JSON on stdin (curl is all this host needs)
+  sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1
+}
+assistant_model() { # the model the assistant runs on; "none" while no model it can use is chosen; nothing if unread
+  # The control plane writes the assistant's set-up into the shared volume: "ready" once a usable model is saved,
+  # "models" the chat's list, the first its default (assistant_install.py).
+  # shellcheck disable=SC2016,SC2086
+  $COMPOSE $FILES exec -T control-plane sh -c 'if [ -f /shared/assistant/ready ]; then m="$(head -n 1 /shared/assistant/models 2>/dev/null)"; m="${m%%,*}"; m="${m#*=}"; echo "${m:-chosen}"; else echo none; fi' \
+    < /dev/null 2>/dev/null | tr -d '\r' | head -n 1 || true
+}
+license_words() { # license_words JSON: GET /api/v1/license (open without a sign-in) as one plain line
+  local state when
+  state="$(printf '%s' "$1" | json_text state)"
+  when="$(printf '%s' "$1" | json_text expires)"
+  case "$state" in
+    trial)       printf '%s' "$(printf '%s' "$1" | json_text words)" ;;
+    trial_ended) printf '%s A license key is needed to go on: https://terazu.pages.dev/contact' "$(printf '%s' "$1" | json_text words)" ;;
+    ok)          printf 'licensed%s' "${when:+, until $when}" ;;
+    grace)       printf 'expired%s, in its grace period: renew it at https://terazu.pages.dev/contact' "${when:+ on $when}" ;;
+    degraded)    printf 'expired%s: nothing is read from a source until it is renewed (https://terazu.pages.dev/contact)' "${when:+ on $when}" ;;
+    "")          printf "couldn't be read" ;;
+    *)           printf '%s' "$state" ;;
+  esac
+}
+assistant_words() { # the assistant line --status prints
+  if [ -z "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
+    printf 'off on this install (ONTOS_ASSISTANT_WORKSPACE is blank in .env)'; return 0
+  fi
+  local model
+  model="$(assistant_model)"
+  case "$model" in
+    none)   printf 'no model yet: choose one in Settings › Assistant (./install.sh --logs assistant says why it waits)' ;;
+    chosen) printf 'a model is chosen in Settings › Assistant' ;;
+    "")     printf "couldn't be read (./install.sh --logs assistant)" ;;
+    *)      printf 'runs on %s' "$model" ;;
+  esac
+}
+status_now() { # --status: a few plain lines first, then the compose tool's table of every container
+  local health version license
+  health="$(curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" 2>/dev/null || true)"
+  printf '\n  Terazu at %s/operator\n' "$(setup_link_base)"
+  if [ -z "$health" ]; then
+    printf '     Health    : not answering. If it is stopped, ./install.sh --start starts it; ./install.sh --logs control-plane says why.\n'
+  else
+    version="$(printf '%s' "$health" | json_text version)"
+    license="$(curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/api/v1/license" 2>/dev/null || true)"
+    printf '     Health    : healthy\n'
+    printf '     Version   : %s\n' "${version:-unknown}"
+    printf '     License   : %s\n' "$(license_words "$license")"
+    printf '     Assistant : %s\n' "$(assistant_words)"
+  fi
+  printf '\n  Containers:\n'
+  # shellcheck disable=SC2086
+  $COMPOSE $FILES ps
+}
+# <<< console-status
+control_plane_image() { # the control plane's image as the engine holds it now (its id), or nothing
+  $ENGINE image inspect --format '{{.Id}}' "${ONTOS_REGISTRY:-}ontos/control-plane:${ONTOS_VERSION:-local}" 2>/dev/null || true
 }
 confirm() { # confirm <question>: --yes, or a "y" typed at a terminal
   [ "$ASSUME_YES" -eq 1 ] && return 0
@@ -697,15 +805,23 @@ EOF
 }
 
 # >>> sample-company (scripts/sample_company_smoke_test.py runs this block)
-# The made-up sample company, Meridian Retail (docs/guides/the-sample-company.md): loaded or removed by a command inside
-# the running control plane, which asks nothing and says what it did. Never part of an install or an update by itself.
+# The made-up sample company, Meridian Retail (its guide: docs/the-sample-company.md in the kit, docs/guides/ in the
+# repository): loaded or removed by a command inside the running control plane, which asks nothing and says what it
+# did. Never part of an install or an update by itself.
 sample_company() { # sample_company load|remove
   if ! curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" >/dev/null 2>&1; then
-    die "Terazu isn't running here, and the sample needs it running. Start it with ./install.sh --update, then run this again."
+    die "Terazu isn't running here, and the sample needs it running. Start it with ./install.sh --start, then run this again."
   fi
+  # The guide's path goes with it, as this folder has it: the command runs in the control plane and can't tell.
   # shellcheck disable=SC2086
-  $COMPOSE $FILES exec -T control-plane python3 apps/api/main.py "sample-$1" < /dev/null \
+  $COMPOSE $FILES exec -T -e "ONTOS_SAMPLE_GUIDE=$(sample_guide)" control-plane python3 apps/api/main.py "sample-$1" < /dev/null \
     || die "The sample command stopped (above, why). Its log: ./install.sh --logs control-plane"
+}
+sample_guide() { # the sample's guide where this folder has it: the kit's docs/, the repository's docs/guides/, else its name
+  if [ -f "${SCRIPT_DIR:-.}/docs/the-sample-company.md" ]; then echo "docs/the-sample-company.md"
+  elif [ -f "${SCRIPT_DIR:-.}/../docs/guides/the-sample-company.md" ]; then echo "docs/guides/the-sample-company.md"
+  else echo "the-sample-company.md"
+  fi
 }
 # <<< sample-company
 
@@ -731,10 +847,11 @@ EOF
     rotate-key) rotate_key ;;
     sample) sample_company load ;;
     # The same files the install runs with, so the assistant's container (an overlay) is seen and stopped too.
-    status) $COMPOSE $FILES ps ;;
+    status) status_now ;;
     stop)
-      $COMPOSE $FILES down
-      log "Stopped. Every byte of data is kept. Start it again with ./install.sh --update."
+      # shellcheck disable=SC2086
+      $COMPOSE $COMPOSE_QUIET $FILES down
+      log "Stopped. Every byte of data is kept. Start it again with ./install.sh --start."
       ;;
     sample-remove) sample_company remove ;;
     support-bundle)
@@ -755,7 +872,8 @@ EOF
 fi
 
 # --- 4. LLM reachability preflight ------------------------------------------
-if [ "$SKIP_PREFLIGHT" -eq 0 ] && [ -n "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
+# Not on --start: it starts what is there and reaches out to nothing.
+if [ "$SKIP_PREFLIGHT" -eq 0 ] && [ "$START" -eq 0 ] && [ -n "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
   probe=""; with_key=1
   case "${DATADEX_SEED_LLM_PROVIDER:-openai}" in
     openai|groq)
@@ -789,14 +907,18 @@ if [ -n "${probe:-}" ]; then
 fi
 
 # --- 5. Offline: load images ------------------------------------------------
-if [ "$MODE" = offline ]; then
+# --start downloads, loads and builds nothing (5, 5b, 5c): it runs the images this machine has. An update says
+# "updated" only when the control plane's image changed (its id before and after; the same tag pulled again is the same).
+IMAGE_BEFORE=""
+[ "$UPDATE" -eq 1 ] && [ "$START" -eq 0 ] && IMAGE_BEFORE="$(control_plane_image)"
+if [ "$MODE" = offline ] && [ "$START" -eq 0 ]; then
   [ -f images.tar.gz ] || die "offline mode but images.tar.gz not found next to this script."
   log "Loading pre-built images ($ENGINE load)…"
   $ENGINE load -i images.tar.gz >/dev/null
 fi
 
 # --- 5b. Registry: pull images ----------------------------------------------
-if [ "$MODE" = registry ]; then
+if [ "$MODE" = registry ] && [ "${START:-0}" -eq 0 ]; then
   [ -n "${ONTOS_REGISTRY:-}" ] || die "registry mode needs ONTOS_REGISTRY in .env (e.g. ghcr.io/<owner>/)."
   log "Pulling images from ${ONTOS_REGISTRY}…"
   # A download that is cut off is tried again (6 Dec 2026, the first real install: the registry reset a layer's
@@ -804,7 +926,7 @@ if [ "$MODE" = registry ]; then
   pulled=0
   for pull_try in 1 2 3; do
     # shellcheck disable=SC2086
-    if $COMPOSE $FILES pull; then pulled=1; break; fi
+    if $COMPOSE $COMPOSE_QUIET $FILES pull; then pulled=1; break; fi
     if [ "$pull_try" -lt 3 ]; then
       warn "The download did not go through (try $pull_try of 3). Trying again; what already arrived is kept."
       sleep 5
@@ -814,7 +936,7 @@ if [ "$MODE" = registry ]; then
 fi
 
 # --- 5c. Build mode: build the images now, so the step below can run them ----
-if [ "$MODE" = build ] && [ -n "$BUILD_FLAG" ]; then
+if [ "$MODE" = build ] && [ -n "$BUILD_FLAG" ] && [ "$START" -eq 0 ]; then
   log "Building images (the first build compiles the console + pulls base images — a few minutes)…"
   # shellcheck disable=SC2086
   $COMPOSE $FILES build
@@ -837,7 +959,7 @@ own_for_containers() {
   done
 }
 own_for_containers claude_code_oauth_token google_service_account.json tls/tls.crt tls/tls.key siem
-if [ "$UPDATE" -eq 1 ]; then
+if [ "$UPDATE" -eq 1 ] && [ "$START" -eq 0 ]; then
   # shellcheck disable=SC2086
   $COMPOSE $FILES run --rm --no-deps --user 0 --entrypoint chown control-plane -R 10001:10001 /shared >/dev/null \
     || warn "Couldn't set the shared seed volume's owner to uid 10001; if the agent can't read its token, run: $COMPOSE $FILES run --rm --no-deps --user 0 --entrypoint chown control-plane -R 10001:10001 /shared"
@@ -848,11 +970,11 @@ log "Starting the stack…"
 # A start that fails says why (6 Dec 2026, the first real install): the engine's own last line names only the container
 # that isn't healthy, so the control plane's last lines are shown with it, and the one command that reads more.
 # shellcheck disable=SC2086
-if ! $COMPOSE $FILES up -d $FORCE_RECREATE; then
+if ! $COMPOSE $COMPOSE_QUIET $FILES up -d $FORCE_RECREATE; then
   warn "Terazu did not start. The control plane's last lines:"
   # shellcheck disable=SC2086
   $COMPOSE $FILES logs --no-log-prefix --tail 12 control-plane 2>&1 | sed 's/^/    /' >&2 || true
-  die "Nothing was removed. Read more with ./install.sh --logs control-plane, and run ./install.sh --update to try again."
+  die "Nothing was removed. Read more with ./install.sh --logs control-plane, and run ./install.sh --$([ "${START:-0}" -eq 1 ] && echo start || echo update) to try again."
 fi
 
 # --- 7. Wait for health -----------------------------------------------------
@@ -868,25 +990,15 @@ done
 # --- 7b. The first owner's setup link (ROADMAP ruling 61) --------------------
 # Sign-in is on from the first start; until someone has an account, the console makes one only
 # from this one-time link. Once an account exists the command says so and prints nothing.
-# The link's address: DATADEX_PUBLIC_URL, else the HTTPS address while HTTPS is on (plain HTTP then
-# answers on this host only), else this host's plain HTTP port.
-setup_link_base() {
-  if [ -n "${DATADEX_PUBLIC_URL:-}" ]; then
-    echo "$DATADEX_PUBLIC_URL"
-  elif [ "$HTTPS_ON" -eq 1 ]; then
-    local port="${DATADEX_HTTPS_PORT:-443}"
-    echo "https://${ONTOS_HTTPS_HOST:-$(hostname -f 2>/dev/null || hostname)}$([ "$port" = 443 ] || echo ":$port")"
-  else
-    echo "http://$(hostname -f 2>/dev/null || hostname):${DATADEX_PORT:-8080}"
-  fi
-}
-SETUP_LINK=""; LINK_BASE="$(setup_link_base)"
-# Without DATADEX_PUBLIC_URL (or the HTTPS proxy's one name) the address is this host's own name: the summary says so.
-LINK_ASSUMED=0
-if [ -z "${DATADEX_PUBLIC_URL:-}" ] && { [ "$HTTPS_ON" -eq 0 ] || [ -z "${ONTOS_HTTPS_HOST:-}" ]; }; then LINK_ASSUMED=1; fi
+# The link's address: setup_link_base (above). The command prints the link, and a second one for a browser on this
+# machine ("On this machine: ") when that is another address.
+SETUP_LINK=""; SETUP_LOCAL=""; LINK_BASE="$(setup_link_base)"
+LINK_ASSUMED=0; link_assumed && LINK_ASSUMED=1
 if [ "$healthy" -eq 1 ]; then
   # shellcheck disable=SC2086
-  SETUP_LINK="$($COMPOSE $FILES exec -T control-plane python3 apps/api/main.py setup-link --base-url "$LINK_BASE" 2>/dev/null | tail -n 1 || true)"
+  _said="$($COMPOSE $FILES exec -T control-plane python3 apps/api/main.py setup-link --base-url "$LINK_BASE" < /dev/null 2>/dev/null || true)"
+  SETUP_LINK="$(printf '%s\n' "$_said" | sed -n 's|^\(https\{0,1\}://.*\)$|\1|p' | head -n 1)"
+  SETUP_LOCAL="$(printf '%s\n' "$_said" | sed -n 's/^On this machine: //p' | head -n 1)"
 fi
 
 # --- 7c. Can the agent get out? (founder, 8 Nov 2026: fail loudly on proxy issues) -------------------
@@ -953,11 +1065,30 @@ egress_check() {
 [ "$healthy" -eq 1 ] && egress_check
 
 # --- 8. Summary -------------------------------------------------------------
-verb=$([ "$UPDATE" -eq 1 ] && echo "updated" || echo "up")
+# >>> summary (scripts/install_one_command_smoke_test.py runs this block)
+# "Updated" only when the update changed the control plane's image; an update that changed nothing, and --start, say
+# "started". Can't tell (the engine didn't say): "updated", as before.
+IMAGE_AFTER=""
+[ "$UPDATE" -eq 1 ] && [ "$START" -eq 0 ] && IMAGE_AFTER="$(control_plane_image)"
+if [ "$START" -eq 1 ]; then said="is started."
+elif [ "$UPDATE" -eq 0 ]; then said="is up."
+elif [ -z "$IMAGE_AFTER" ] || [ "$IMAGE_BEFORE" != "$IMAGE_AFTER" ]; then said="is updated."
+else said="is started. It was already up to date."
+fi
+# No model yet (6 Dec 2026, the first-hour walk: the install never said the chat needs one): only when .env gave no
+# model key and the assistant's set-up isn't ready; a model saved in Settings › Assistant since makes it ready.
+NO_MODEL=0
+if [ "$healthy" -eq 1 ] && [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ] && [ -z "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
+  case "$(assistant_model)" in
+    none) NO_MODEL=1 ;;
+    "") [ "$UPDATE" -eq 1 ] || NO_MODEL=1 ;;
+  esac
+fi
+NO_MODEL_LINE="No model yet: after signing in, choose one in Settings › Assistant (the chat waits until you do)."
 cat <<EOF
 
-  ✅ Terazu is ${verb}.
-     Console : $([ "$HTTPS_ON" -eq 1 ] && echo "https://<this-host>:${DATADEX_HTTPS_PORT:-443}/operator" || echo "http://<this-host>:${DATADEX_PORT:-8080}/operator")
+  ✅ Terazu ${said}
+     Console : ${LINK_BASE}/operator
      Health  : ${url}
      Agent   : bundled secure-agent (Oracle + SQL Server drivers baked in)
 EOF
@@ -967,17 +1098,14 @@ if [ -n "$SETUP_LINK" ]; then
   First owner: open this link to make your account. It works once, for 24 hours, and the
   account it makes owns every workspace here:
      ${SETUP_LINK}
-  Another one: $COMPOSE $FILES exec control-plane python3 apps/api/main.py setup-link
 EOF
-  if [ "$LINK_ASSUMED" -eq 1 ]; then
-    cat <<EOF
-  Its address, ${LINK_BASE}, is this host's own name (hostname -f): the installer can't tell
-  which address your browser uses for this host. If the link doesn't open, keep the part from
-  /?setup= on and put your address for this host in front of it. To have Terazu's links use that
-  address, set DATADEX_PUBLIC_URL in .env (for example https://terazu.company.com) and run
-  ./install.sh --update.
-EOF
-  fi
+  [ -z "$SETUP_LOCAL" ] || printf '     On this machine: %s\n' "$SETUP_LOCAL"
+  # The address is this host's own name only when nothing better was known: one sentence, then.
+  [ "$LINK_ASSUMED" -eq 0 ] || printf "  If the link doesn't open, put your address for this host in place of %s (or set DATADEX_PUBLIC_URL in .env, then ./install.sh --update).\n" "$LINK_BASE"
+  [ "$NO_MODEL" -eq 0 ] || printf '  %s\n' "$NO_MODEL_LINE"
+  printf '  Another one: %s exec control-plane python3 apps/api/main.py setup-link\n' "$COMPOSE $FILES"
+elif [ "$NO_MODEL" -eq 1 ]; then
+  printf '\n  %s\n' "$NO_MODEL_LINE"
 fi
 # The sample company is offered, never loaded: only while this install has no connection yet (or that can't be told).
 # >>> sample-offer (scripts/sample_company_smoke_test.py runs this block)
@@ -991,13 +1119,15 @@ if [ "$healthy" -eq 1 ] && case "$(connection_count)" in ""|0) true ;; *) false 
 EOF
 fi
 # <<< sample-offer
+# The data-removal steps are in the README with their warning, never here: one paste would wipe every byte.
 cat <<EOF
 
   Manage:
-     ./install.sh --status      # what runs (the same as: $COMPOSE $FILES ps)
-     $COMPOSE $FILES logs -f control-plane
-     ./install.sh --update      # after dropping in a newer bundle / pulling new source
+     ./install.sh --status      # address, health, version, license, the assistant's model, containers
+     ./install.sh --logs control-plane
      ./install.sh --stop        # stop (keeps data)
-     $COMPOSE $FILES down -v    # stop and wipe all data
+     ./install.sh --start       # start again; downloads nothing
+     ./install.sh --update      # after dropping in a newer bundle / pulling new source
 
 EOF
+# <<< summary

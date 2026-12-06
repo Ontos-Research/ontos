@@ -111,8 +111,8 @@ curl -fsS http://127.0.0.1:8080/health
 ./install.sh --status
 ```
 
-The first command must print a line of JSON that contains `"build"`. The second must show the
-containers running.
+The first command must print a line of JSON that contains `"build"`. The second must print the
+line `Health    : healthy`, then the containers running.
 
 ## Step 6. Hand over (the person does this)
 
@@ -120,9 +120,11 @@ From the installer's output, give the person these, once:
 
 1. **The setup link**, the line under "First owner: open this link". It makes the first account,
    works once and expires after 24 hours. Do not open it yourself.
-2. If their browser cannot open the host name in that link: keep everything from `/?setup=` to the
-   end and put `http://localhost:8080` in front of it when the browser is on this same machine,
-   or this machine's own address when it is not.
+2. If the output has a line that starts `On this machine:`, that is the same link for a browser on
+   this same machine. If their browser is on another machine and cannot open the link: keep
+   everything from `/?setup=` to the end and put this machine's own address in front of it.
+3. If the output has this line, point 4 below is theirs to do; tell them so:
+   `No model yet: after signing in, choose one in Settings › Assistant (the chat waits until you do).`
 
 Then tell them what to do in the console, in this order:
 
@@ -151,10 +153,11 @@ sample. Taking it away later is the person's decision: `./install.sh --sample-re
 | `The Terazu trial ended` | The install ran 14 days without a license key | It still starts and people can sign in and read. Tell the person a license key from Ontos Research is needed and that they ask for one at https://terazu.pages.dev/contact: they save it as `terazu/license.key`, then you run "Updating an install" |
 | `Pull failed` | The image download did not go through, after the installer's own three tries | Run Step 4 once more. If it fails again, the machine may sit behind a proxy: tell the person, and stop |
 | `Control plane not healthy yet` | It is still starting | Wait two minutes and run Step 5. If it still fails, show the person the last lines of `./install.sh --logs control-plane` |
+| `Terazu isn't running here`, or `Health    : not answering` | It was stopped, or the machine restarted | `./install.sh --start < /dev/null` (it downloads nothing), then Step 5 |
 | Step 5 answers on another port only | `DATADEX_PORT` was set | Use that port |
 | The setup link does not open | The link uses this machine's own host name | See Step 6, point 2 |
 | The setup link was lost or has expired | It works once, for 24 hours | `docker compose exec control-plane python3 apps/api/main.py setup-link` |
-| The Chat says the assistant has not started | No model is chosen yet, or its key was not accepted | `./install.sh --logs assistant` prints the reason in one line |
+| The Chat says the assistant has not started | No model is chosen yet, or its key was not accepted | `./install.sh --status` says `Assistant : no model yet` until one is chosen; `./install.sh --logs assistant` prints the reason in one line |
 | `That is a Claude sign-in token` | `model.key` holds a sign-in token, not an API key | Tell the person Terazu needs an API key, or none for now |
 
 ## Updating an install
@@ -168,7 +171,9 @@ sed -i "s/^ONTOS_VERSION=.*/ONTOS_VERSION=$v/" .env
 ```
 
 The two middle lines move the install to the version the kit now names; without them the update keeps
-the old version. Everything else in `.env` and every byte of data is kept. Then run Step 5.
+the old version. Everything else in `.env` and every byte of data is kept. It ends `✅ Terazu is updated.`
+when the version changed, and `✅ Terazu is started. It was already up to date.` when it did not. Then
+run Step 5.
 
 ## Stopping it (only when the person asks)
 
@@ -177,8 +182,15 @@ cd terazu
 ./install.sh --stop
 ```
 
-This stops Terazu and keeps all its data. Removing the data is not part of this file: if the person
-asks for it, tell them it is in the kit's `README.md` and let them run it themselves.
+This stops Terazu and keeps all its data. To start it again (downloading nothing):
+
+```sh
+cd terazu
+./install.sh --start < /dev/null
+```
+
+It ends `✅ Terazu is started.` Removing the data is not part of this file: if the person asks for it,
+tell them it is in the kit's `README.md` and let them run it themselves.
 
 ## Your last message to the person
 

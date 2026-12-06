@@ -88,6 +88,10 @@ services:
       DATADEX_SESSION_MAX_DAYS: ${DATADEX_SESSION_MAX_DAYS:-}
       DATADEX_TRUSTED_PROXIES: ${DATADEX_TRUSTED_PROXIES:-}
       DATADEX_PUBLIC_URL: ${DATADEX_PUBLIC_URL:-}
+      # The port and address this file publishes the console on (below), told to the control plane only so the
+      # links its server commands print (setup-link, reset-link) open on this machine: http://localhost:<port>.
+      DATADEX_PORT: ${DATADEX_PORT:-8080}
+      DATADEX_BIND: ${DATADEX_BIND:-}
       DATADEX_OPEN_SIGNUP: ${DATADEX_OPEN_SIGNUP:-}
       DATADEX_COOKIE_SECURE: ${DATADEX_COOKIE_SECURE:-}
       DATADEX_ALLOWED_ORIGINS: ${DATADEX_ALLOWED_ORIGINS:-}

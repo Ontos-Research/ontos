@@ -73,7 +73,7 @@ Ask them in Chat, one at a time. Under each is what a good answer finds.
 
 ## When it doesn't work
 
-- "Terazu isn't running here": start it with `./install.sh --update`, then run the command again.
+- "Terazu isn't running here": start it with `./install.sh --start`, then run the command again.
 - "Discovery couldn't start": the secure agent isn't live yet. Run `./install.sh --sample` again a minute later, or
   press **Discover** on the connection's row.
 - "A database named meridian_sample is already on this server and this command didn't make it": the command changes

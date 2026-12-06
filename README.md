@@ -117,11 +117,15 @@ line `Control plane healthy.` and a block that starts `✅ Terazu is up`.
    on **Connect a source**. [`docs/using-terazu.md`](docs/using-terazu.md) has the next steps, or
    load the [sample company](#the-sample-company) first.
 
-The link uses this machine's own name (`hostname -f`), which your browser may not know. If it
-doesn't open, keep the part from `/?setup=` on and put your address for this machine in front of
-it. To have Terazu's links use that address, set `DATADEX_PUBLIC_URL` in `.env` (for example
-`https://terazu.company.com`) and run `./install.sh --update`. To make a new link (the last one
-stops working):
+When Terazu answers on this machine only (`DATADEX_BIND=127.0.0.1`), the link starts with
+`http://localhost:<port>` and opens in a browser on this machine. Otherwise it uses this machine's
+own name (`hostname -f`), which your browser may not know: the installer then prints the same link
+for a browser on this machine (`On this machine: http://localhost:<port>/?setup=…`). If neither
+opens, put your address for this machine in place of the host. To have Terazu's links use that
+address, set `DATADEX_PUBLIC_URL` in `.env` (for example `https://terazu.company.com`) and run
+`./install.sh --update`. When the install had no model key, the line under the link says so: "No
+model yet: after signing in, choose one in Settings › Assistant (the chat waits until you do)." To
+make a new link (the last one stops working):
 
 ```bash
 docker compose exec control-plane python3 apps/api/main.py setup-link
@@ -430,10 +434,25 @@ install uses. Use those. A plain `docker compose` reads only `docker-compose.yml
 the assistant's container. On a fresh install with no HTTPS, proxy CA or Google key file, they are:
 
 ```bash
-./install.sh --status      # what runs, the assistant's container included
-docker compose -f docker-compose.yml -f docker-compose.assistant.yml logs -f control-plane
-./install.sh --stop        # stop (keeps data); start again with ./install.sh --update
-docker compose -f docker-compose.yml -f docker-compose.assistant.yml down -v   # stop and wipe all data
+./install.sh --status      # address, health, version, license, the assistant's model, then every container
+./install.sh --logs control-plane    # the control plane's last lines (also: assistant, secure-agent, postgres)
+./install.sh --stop        # stop (keeps data)
+./install.sh --start       # start again; downloads nothing
+./install.sh --update      # after setting a newer ONTOS_VERSION in .env, or after editing .env
+```
+
+To change a setting, edit `.env` and run `./install.sh --update`. Never delete `.env` to start
+over: it holds the only key that reads the stored secrets.
+
+### Removing Terazu and all its data
+
+**This deletes every byte Terazu holds**: the database with your contract, notes, chats, accounts
+and audit trail, and the stored connection secrets. It cannot be undone. Take a backup first
+(`./install.sh --backup`) if anything in it may be needed again, and keep `.env` with it.
+
+```bash
+./install.sh --stop
+docker compose -f docker-compose.yml -f docker-compose.assistant.yml down -v   # removes the data volumes too
 ```
 
 ## License and support
