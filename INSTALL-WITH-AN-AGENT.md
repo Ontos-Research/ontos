@@ -156,7 +156,7 @@ sample. Taking it away later is the person's decision: `./install.sh --sample-re
 | `Terazu isn't running here`, or `Health    : not answering` | It was stopped, or the machine restarted | `./install.sh --start < /dev/null` (it downloads nothing), then Step 5 |
 | Step 5 answers on another port only | `DATADEX_PORT` was set | Use that port |
 | The setup link does not open | The link uses this machine's own host name | See Step 6, point 2 |
-| The setup link was lost or has expired | It works once, for 24 hours | `docker compose exec control-plane python3 apps/api/main.py setup-link` |
+| The setup link was lost or has expired | It works once, for 24 hours | `./install.sh --setup-link < /dev/null` prints a new one (the last one stops working); give it to the person as in Step 6. If it says Terazu already has an account, the first owner exists: tell the person to sign in |
 | The Chat says the assistant has not started | No model is chosen yet, or its key was not accepted | `./install.sh --status` says `Assistant : no model yet` until one is chosen; `./install.sh --logs assistant` prints the reason in one line |
 | `That is a Claude sign-in token` | `model.key` holds a sign-in token, not an API key | Tell the person Terazu needs an API key, or none for now |
 

@@ -24,9 +24,11 @@
 #   --logs [SERVICE]           the last lines a service logged (assistant, control-plane, secure-agent, postgres)
 #   --sample                   load Meridian Retail, a made-up sample company, to try the assistant on (asks nothing)
 #   --sample-remove            take the sample company away again (its guide: the-sample-company.md)
-#   --status                   the console's address, health, version, license, the assistant's model, then every container
+#   --status [--full]          the console's address, health, version, license, the assistant's model, then each container
+#                              (--full: the compose tool's own table of them)
 #   --stop                     stop the install and keep every byte of its data (start again: ./install.sh --start)
 #   --start                    start what is installed again, downloading nothing (after --stop or a restart)
+#   --setup-link               a new one-time setup link for the first owner (the last one stops working)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,7 +39,7 @@ warn() { printf '\033[1;33m[ontos]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[ontos]\033[0m %s\n' "$*" >&2; exit 1; }
 
 MODE=""; UPDATE=0; START=0; SKIP_PREFLIGHT=0; BUILD_FLAG="--build"; FORCE_RECREATE=""
-TASK=""; RESTORE_FILE=""; BACKUP_DIR=""; ASSUME_YES=0; SUPPORT_NAMES=""; LOG_SERVICE=""
+TASK=""; RESTORE_FILE=""; BACKUP_DIR=""; ASSUME_YES=0; SUPPORT_NAMES=""; LOG_SERVICE=""; STATUS_FULL=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --offline)  MODE=offline ;;
@@ -59,7 +61,9 @@ while [ $# -gt 0 ]; do
     --sample-remove) TASK=sample-remove ;;
     --status)        TASK=status ;;
     --stop)          TASK=stop ;;
-    -h|--help) sed -n '2,29p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --full)          STATUS_FULL=1 ;;
+    --setup-link)    TASK=setup-link ;;
+    -h|--help) sed -n '2,31p' "$SCRIPT_DIR/$(basename "$0")" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "Unknown argument: $1" ;;
   esac
   shift
@@ -338,11 +342,13 @@ if [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
   if [ -f google_service_account.json ]; then
     FILES="$FILES -f docker-compose.assistant-vertex.yml"
   fi
-  # Said on an install, an update or a start only. "On" only with a model key in .env: without one the assistant waits
-  # for the model a person chooses in Settings › Assistant, and this line never says it answers before that.
-  if [ -z "$TASK" ] && [ -n "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
+  # Said on a first install only. "On" only with a model key in .env: without one the assistant waits for the model a
+  # person chooses in Settings › Assistant, and this line never says it answers before that. An update or a start says
+  # instead, once the control plane answers, the model the assistant runs on as --status reads it (8. Summary; the
+  # second first-hour walk, 6 Dec 2026: this line said "once a model is chosen" on every start, a model chosen or not).
+  if [ -z "$TASK" ] && [ "$UPDATE" -eq 0 ] && [ -n "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
     log "Terazu assistant on for workspace '${ONTOS_ASSISTANT_WORKSPACE}' (its log: ./install.sh --logs assistant)."
-  elif [ -z "$TASK" ]; then
+  elif [ -z "$TASK" ] && [ "$UPDATE" -eq 0 ]; then
     log "Terazu assistant set up for workspace '${ONTOS_ASSISTANT_WORKSPACE}': it answers once a model is chosen in Settings › Assistant (its log: ./install.sh --logs assistant)."
   fi
 fi
@@ -407,8 +413,9 @@ if [ -z "${ONTOS_LICENSE:-}" ] && [ "$UPDATE" -eq 0 ] && [ -z "$TASK" ] && [ -t 
   fi
 fi
 # No key at all: the control plane runs the 14-day trial, counted from this install's first start, and only an install
-# that never had a key gets one (licensing.py). One line says so; nothing stops.
-if [ -z "${ONTOS_LICENSE:-}" ] && [ -z "$TASK" ]; then
+# that never had a key gets one (licensing.py). One line says so on a first install; nothing stops. An update or a start
+# says the days left in one short line once the control plane answers (8. Summary), as --status does.
+if [ -z "${ONTOS_LICENSE:-}" ] && [ -z "$TASK" ] && [ "$UPDATE" -eq 0 ]; then
   log "No license key: Terazu runs a 14-day trial from this install's first start. To add a key later, save it as ./license.key next to this script and run ./install.sh --update. To get one, contact Ontos Research: https://terazu.pages.dev/contact"
 fi
 export ONTOS_LICENSE
@@ -506,12 +513,16 @@ license_words() { # license_words JSON: GET /api/v1/license (open without a sign
     *)           printf '%s' "$state" ;;
   esac
 }
-assistant_words() { # the assistant line --status prints
+license_json() { # GET /api/v1/license (open without a sign-in), or nothing when the console doesn't answer
+  curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/api/v1/license" 2>/dev/null || true
+}
+assistant_words() { # assistant_words [MODEL]: the assistant line --status prints (MODEL: assistant_model's answer, read
+  # once by whoever calls; without it, read here). The summary of an install, an update and a start prints the same.
   if [ -z "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then
     printf 'off on this install (ONTOS_ASSISTANT_WORKSPACE is blank in .env)'; return 0
   fi
   local model
-  model="$(assistant_model)"
+  if [ "$#" -gt 0 ]; then model="$1"; else model="$(assistant_model)"; fi
   case "$model" in
     none)   printf 'no model yet: choose one in Settings › Assistant (./install.sh --logs assistant says why it waits)' ;;
     chosen) printf 'a model is chosen in Settings › Assistant' ;;
@@ -519,23 +530,47 @@ assistant_words() { # the assistant line --status prints
     *)      printf 'runs on %s' "$model" ;;
   esac
 }
-status_now() { # --status: a few plain lines first, then the compose tool's table of every container
-  local health version license
+container_lines() { # each container on a line of its own: its name, its state, since when; plain columns within 100
+  # characters (the compose tool's own table runs to 170 and more: the second first-hour walk, 6 Dec 2026). Asked of the
+  # tool as a template (Docker Compose v2); a tool that can't answer so returns non-zero, and --status shows its table.
+  local raw
+  # shellcheck disable=SC2086
+  raw="$($COMPOSE $FILES ps -a --format '{{.Name}}|{{.State}}|{{.Status}}' 2>/dev/null)" || return 1
+  if [ -z "$(printf '%s' "$raw" | tr -d ' \r\n')" ]; then
+    printf '     None is running. ./install.sh --start starts them.\n'; return 0
+  fi
+  printf '%s\n' "$raw" | tr -d '\r' | awk -F'|' 'NF >= 3 {
+    name = $1; state = $2; status = $3; since = ""
+    if (status ~ /\(healthy\)/) state = state ", healthy"
+    else if (status ~ /\(unhealthy\)/) state = state ", unhealthy"
+    else if (status ~ /health: starting/) state = state ", starting"
+    if (status ~ /^Up /) { since = status; sub(/^Up /, "", since); sub(/ \(.*$/, "", since); since = "for " since }
+    else if (status ~ / ago$/) { since = status; sub(/^[A-Za-z]+ (\([^)]*\) )?/, "", since) }
+    since = tolower(since)
+    if (length(name) > 30) name = substr(name, 1, 29) "~"
+    printf "     %-30s %-20s %s\n", name, state, substr(since, 1, 40)
+  }'
+}
+status_now() { # --status: a few plain lines first, then each container on a line; --status --full: the compose tool's table
+  local health version
   health="$(curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" 2>/dev/null || true)"
   printf '\n  Terazu at %s/operator\n' "$(setup_link_base)"
   if [ -z "$health" ]; then
     printf '     Health    : not answering. If it is stopped, ./install.sh --start starts it; ./install.sh --logs control-plane says why.\n'
   else
     version="$(printf '%s' "$health" | json_text version)"
-    license="$(curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/api/v1/license" 2>/dev/null || true)"
     printf '     Health    : healthy\n'
     printf '     Version   : %s\n' "${version:-unknown}"
-    printf '     License   : %s\n' "$(license_words "$license")"
+    printf '     License   : %s\n' "$(license_words "$(license_json)")"
     printf '     Assistant : %s\n' "$(assistant_words)"
   fi
   printf '\n  Containers:\n'
-  # shellcheck disable=SC2086
-  $COMPOSE $FILES ps
+  if [ "${STATUS_FULL:-0}" -eq 0 ] && container_lines; then
+    printf "\n  The compose tool's own table of them: ./install.sh --status --full\n"
+  else
+    # shellcheck disable=SC2086
+    $COMPOSE $FILES ps
+  fi
 }
 # <<< console-status
 control_plane_image() { # the control plane's image as the engine holds it now (its id), or nothing
@@ -854,6 +889,19 @@ EOF
       log "Stopped. Every byte of data is kept. Start it again with ./install.sh --start."
       ;;
     sample-remove) sample_company remove ;;
+    # A new setup link, by the rule the install's first one follows (setup_link_base); the control plane's own
+    # command (setup-link) still works as it did, and says so when an account already exists.
+    setup-link)
+      if ! curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" >/dev/null 2>&1; then
+        die "Terazu isn't running here, and a setup link needs it running. Start it with ./install.sh --start, then run this again."
+      fi
+      _base="$(setup_link_base)"
+      # shellcheck disable=SC2086
+      $COMPOSE $FILES exec -T control-plane python3 apps/api/main.py setup-link --base-url "$_base" < /dev/null || exit $?
+      if link_assumed; then
+        printf "If the link doesn't open, put your address for this host in place of %s (or set DATADEX_PUBLIC_URL in .env, then ./install.sh --update).\n" "$_base"
+      fi
+      ;;
     support-bundle)
       out="$(support_bundle_now)"
       names_said=""
@@ -1023,14 +1071,24 @@ egress_names_google() { # this install uses Google: its Vertex AI key file, a Ve
   [ -n "${ANTHROPIC_VERTEX_PROJECT_ID:-}${CLOUD_ML_REGION:-}" ] && return 0
   [ "$(printf '%s' "${DATADEX_LLM_PROVIDER:-${DATADEX_SEED_LLM_PROVIDER:-}}" | tr '[:upper:]' '[:lower:]')" = claude_vertex ]
 }
+egress_bigquery_connections() { # how many BigQuery connections this install holds (nothing: it can't be told)
+  # shellcheck disable=SC2086
+  $COMPOSE $FILES exec -T postgres sh -c 'psql -X -q -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT COUNT(*) FROM connections WHERE type = '"'"'bigquery'"'"' AND archived_at IS NULL"' \
+    < /dev/null 2>/dev/null | tr -d ' \r\n' || true
+}
 egress_check() {
   local args=() model out proxy_host
   # Google's sign-in and the BigQuery API only when this install names Google. A BigQuery connection's hosts the
-  # agent checks by itself once the connection is assigned to it, and its card says what it reaches.
+  # agent checks by itself once the connection is assigned to it, and its card says what it reaches. Where nothing
+  # names Google, nothing is said of it (the second first-hour walk, 6 Dec 2026); where a BigQuery connection exists
+  # without a Google key here, one line says who checks its hosts.
   if egress_names_google; then
     args+=(--host oauth2.googleapis.com --host bigquery.googleapis.com)
   else
-    log "Google's hosts aren't checked here: nothing in this install names Google. The agent checks them itself once a BigQuery connection is assigned to it (Settings › Agents)."
+    case "$(egress_bigquery_connections)" in
+      ""|0) ;;
+      *) log "Google's hosts aren't checked here: the agent checks them itself for each BigQuery connection assigned to it (Settings › Agents)." ;;
+    esac
   fi
   model="$(egress_model_url)"
   [ -n "$model" ] && args+=(--url "$model")
@@ -1077,9 +1135,11 @@ else said="is started. It was already up to date."
 fi
 # No model yet (6 Dec 2026, the first-hour walk: the install never said the chat needs one): only when .env gave no
 # model key and the assistant's set-up isn't ready; a model saved in Settings › Assistant since makes it ready.
-NO_MODEL=0
+# The model is read once, from where --status reads it (assistant_model), and said as --status says it.
+NO_MODEL=0; MODEL_NOW=""
+if [ "$healthy" -eq 1 ] && [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ]; then MODEL_NOW="$(assistant_model)"; fi
 if [ "$healthy" -eq 1 ] && [ -n "${ONTOS_ASSISTANT_WORKSPACE:-}" ] && [ -z "${DATADEX_SEED_LLM_API_KEY:-}" ]; then
-  case "$(assistant_model)" in
+  case "$MODEL_NOW" in
     none) NO_MODEL=1 ;;
     "") [ "$UPDATE" -eq 1 ] || NO_MODEL=1 ;;
   esac
@@ -1088,10 +1148,19 @@ NO_MODEL_LINE="No model yet: after signing in, choose one in Settings › Assist
 cat <<EOF
 
   ✅ Terazu ${said}
-     Console : ${LINK_BASE}/operator
-     Health  : ${url}
-     Agent   : bundled secure-agent (Oracle + SQL Server drivers baked in)
+     Console   : ${LINK_BASE}/operator
+     Health    : ${url}
+     Agent     : bundled secure-agent (Oracle + SQL Server drivers baked in)
 EOF
+# After a first install (whose trial paragraph came above), an update or a start says the license in one short line, as
+# --status does: the trial's days left, never its whole paragraph again (the second first-hour walk, 6 Dec 2026).
+if [ "$healthy" -eq 1 ] && [ "$UPDATE" -eq 1 ]; then
+  printf '     License   : %s\n' "$(license_words "$(license_json)")"
+fi
+# The assistant's line, as --status prints it; left out where the no-model line below says it.
+if [ "$healthy" -eq 1 ] && [ "$NO_MODEL" -eq 0 ]; then
+  printf '     Assistant : %s\n' "$(assistant_words "$MODEL_NOW")"
+fi
 if [ -n "$SETUP_LINK" ]; then
   cat <<EOF
 
@@ -1103,7 +1172,7 @@ EOF
   # The address is this host's own name only when nothing better was known: one sentence, then.
   [ "$LINK_ASSUMED" -eq 0 ] || printf "  If the link doesn't open, put your address for this host in place of %s (or set DATADEX_PUBLIC_URL in .env, then ./install.sh --update).\n" "$LINK_BASE"
   [ "$NO_MODEL" -eq 0 ] || printf '  %s\n' "$NO_MODEL_LINE"
-  printf '  Another one: %s exec control-plane python3 apps/api/main.py setup-link\n' "$COMPOSE $FILES"
+  printf '  A new link, if this one is lost or runs out: ./install.sh --setup-link\n'
 elif [ "$NO_MODEL" -eq 1 ]; then
   printf '\n  %s\n' "$NO_MODEL_LINE"
 fi

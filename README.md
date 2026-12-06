@@ -128,7 +128,7 @@ model yet: after signing in, choose one in Settings › Assistant (the chat wait
 make a new link (the last one stops working):
 
 ```bash
-docker compose exec control-plane python3 apps/api/main.py setup-link
+./install.sh --setup-link
 ```
 
 Everyone else joins by invite: **Settings › Access › Invite** makes a one-time link, valid 7 days,
@@ -434,7 +434,8 @@ install uses. Use those. A plain `docker compose` reads only `docker-compose.yml
 the assistant's container. On a fresh install with no HTTPS, proxy CA or Google key file, they are:
 
 ```bash
-./install.sh --status      # address, health, version, license, the assistant's model, then every container
+./install.sh --status      # address, health, version, license, the assistant's model, then each container
+./install.sh --status --full   # the same, with the compose tool's own table
 ./install.sh --logs control-plane    # the control plane's last lines (also: assistant, secure-agent, postgres)
 ./install.sh --stop        # stop (keeps data)
 ./install.sh --start       # start again; downloads nothing
