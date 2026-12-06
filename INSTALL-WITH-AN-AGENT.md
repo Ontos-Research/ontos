@@ -35,8 +35,13 @@ df -h . | tail -1
 
 - `uname -s` prints `Linux` and `uname -m` prints `x86_64` (an Intel or AMD machine; Linux inside Windows, WSL2,
   counts), with Docker Engine and the compose plugin: go on.
-- Anything else (macOS, or a machine where `uname -m` prints `arm64` or `aarch64`): stop. Tell the person this
-  release runs on Intel and AMD Linux machines only.
+- `uname -s` prints `Linux` and `uname -m` prints `aarch64` or `arm64`: go on. A version before the first one built
+  for arm64 has nothing to download there; the installer's download then fails, and you set a later `ONTOS_VERSION`.
+- `uname -s` prints `Darwin` and `uname -m` prints `arm64` (a Mac with Apple Silicon), with Docker Desktop running:
+  go on. It is for trying Terazu on the person's own Mac, not a server: the install answers on that Mac only, at
+  `http://localhost:8080`. The kit's folder must be under the person's home folder.
+- Anything else (a Mac with an Intel processor, or another system): stop. Tell the person Terazu runs on Linux
+  (Intel, AMD or arm64) and on a Mac with Apple Silicon.
 - `docker version` fails: Docker is not installed or not running. Say so and stop. Install Docker
   only if the person asks you to.
 - Less than 2 GB free on this disk: say so and stop.
@@ -166,7 +171,7 @@ sample. Taking it away later is the person's decision: `./install.sh --sample-re
 cd terazu
 git pull
 v=$(sed -n 's/^ONTOS_VERSION=//p' .env.example | head -n 1)
-sed -i "s/^ONTOS_VERSION=.*/ONTOS_VERSION=$v/" .env
+sed "s/^ONTOS_VERSION=.*/ONTOS_VERSION=$v/" .env > .env.next && chmod 600 .env.next && mv .env.next .env
 ./install.sh --update < /dev/null
 ```
 

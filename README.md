@@ -34,7 +34,9 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 
 ## What to have
 
-- **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86_64).
+- **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86_64) or on
+  arm64. To try Terazu on your own laptop, **a Mac with Apple Silicon** and Docker Desktop also
+  works: see [On a Mac](#on-a-mac).
   A starting size, not yet measured on a client: 4 vCPU, 8 GB of memory, 50 GB of disk.
 - **`git` and `curl`** on that machine. Only `./install.sh --rotate-key` also needs `python3`.
 - **Network:** the machine must reach the image registry `ghcr.io`, Docker Hub (for
@@ -146,6 +148,39 @@ provider) and SCIM provisioning are set up in **Settings › Access**.
 - Prefer an internal network or your VPN. If you expose Terazu, put it behind HTTPS (below).
 - Connection settings, model keys and sign-in secrets are stored encrypted with
   `DATADEX_SECRETS_KEY` from `.env`. Keep a copy of `.env` where you keep secrets.
+
+## On a Mac
+
+For trying Terazu on your own Mac, not for a server. It needs:
+
+- a Mac with Apple Silicon (M1 or later);
+- Docker Desktop, installed and running (the installer says so if it isn't);
+- this folder somewhere under your home folder: Docker Desktop shares only `/Users`, `/Volumes`,
+  `/private`, `/tmp` and `/var/folders` with its containers unless you add another folder in its
+  Settings › Resources › File sharing.
+
+Then run `./install.sh` in this folder, as on Linux. Docker Desktop pulls the build made for the
+Mac's processor. A version published before the Mac builds has none: the installer says so, and you
+set `ONTOS_VERSION` in `.env` to a later release.
+
+The setup link and the console's address use `localhost`, which opens in the Mac's own browser:
+`http://localhost:8080/operator`. A first install on a Mac answers on that Mac only
+(`DATADEX_BIND=127.0.0.1` in `.env`), because a laptop moves between networks. To let others on your
+network open it, set `DATADEX_BIND=0.0.0.0` in `.env` and run `./install.sh --update`.
+
+**The one difference you meet.** Inside the containers, `127.0.0.1` and `localhost` are the
+container itself, not your Mac. A model or a database running on the Mac itself is at
+`host.docker.internal`:
+
+```
+# in .env, for Ollama on the Mac (then ./install.sh --update)
+DATADEX_OLLAMA_URL=http://host.docker.internal:11434/v1/chat/completions
+```
+
+and a connection to a database on the Mac names `host.docker.internal` as its host.
+
+`./install.sh --rotate-key` writes the new key with `python3`: on a Mac without Apple's command line
+tools, run `xcode-select --install` first. The install itself needs no `python3`.
 
 ## The license: the trial and a key
 

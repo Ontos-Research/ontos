@@ -90,6 +90,12 @@ elif command -v podman-compose >/dev/null 2>&1; then
 else
   die "No container engine found. Install Docker (with the compose plugin) or Podman."
 fi
+# On a Mac, Docker Desktop's command answers while the app itself is stopped, and every later step would stop on the
+# engine's own words ("Cannot connect to the Docker daemon"; the download's three tries blamed the network). Asked once
+# here, on a Mac only: whether the engine answers.
+if [ "$ENGINE" = docker ] && [ "$(uname -s)" = Darwin ] && ! docker info >/dev/null 2>&1; then
+  die "Docker isn't running on this Mac: start Docker Desktop, wait until it says it is running, then run this again."
+fi
 # The compose tool's own progress lines (Pulling, Creating, Stopping, Removing: one line each, 30 and more) say nothing a
 # person needs when no terminal shows them redrawn in place: then they are left out with the tool's own quiet mode, where
 # it has one (Docker Compose v2's --progress quiet; asked of the tool, never guessed from its version). Its errors are
@@ -283,6 +289,12 @@ DATADEX_AUDIT_RETENTION_DAYS=400
 EOF
   # An address given for this first run (DATADEX_BIND=127.0.0.1: this host only) is kept, so an update, a start and
   # the links printed later use it too, and plain HTTP never opens to the network again by itself.
+  # On a Mac a first install answers on the Mac itself only, unless an address was given: a laptop moves between
+  # networks, and Docker Desktop would open the console to each of them. Linux keeps its default (a server).
+  if [ -z "${DATADEX_BIND:-}" ] && [ "$(uname -s)" = Darwin ]; then
+    DATADEX_BIND=127.0.0.1; export DATADEX_BIND
+    log "On a Mac, Terazu answers on this Mac only. To open it to your network, set DATADEX_BIND=0.0.0.0 in .env and run ./install.sh --update."
+  fi
   [ -z "${DATADEX_BIND:-}" ] || printf 'DATADEX_BIND=%s\n' "$DATADEX_BIND" >> .env
   chmod 600 .env
   log "Wrote .env (secrets generated, mode 600)."
@@ -470,16 +482,22 @@ wait_healthy() {
 # (DATADEX_BIND a loopback address, where this host's own name may not reach it: the first-hour walk, 6 Dec 2026);
 # else this host's own name and plain HTTP port. The setup link starts with it, and the control plane's setup-link
 # command, told the port and the bind by the compose file, makes the same localhost link by itself.
+# On a Mac (Docker Desktop: Terazu on the person's own laptop) "this host's own name" is localhost: the Mac's own name
+# (a .local name, a DHCP one, a managed laptop's corporate one) may not open even in the Mac's own browser, and
+# localhost always does there. An address the person set (DATADEX_PUBLIC_URL, ONTOS_HTTPS_HOST) is used as on Linux.
+this_host() {
+  if [ "$(uname -s)" = Darwin ]; then echo localhost; else hostname -f 2>/dev/null || hostname; fi
+}
 setup_link_base() {
   if [ -n "${DATADEX_PUBLIC_URL:-}" ]; then
     echo "${DATADEX_PUBLIC_URL%/}"
   elif [ "${HTTPS_ON:-0}" -eq 1 ]; then
     local port="${DATADEX_HTTPS_PORT:-443}"
-    echo "https://${ONTOS_HTTPS_HOST:-$(hostname -f 2>/dev/null || hostname)}$([ "$port" = 443 ] || echo ":$port")"
+    echo "https://${ONTOS_HTTPS_HOST:-$(this_host)}$([ "$port" = 443 ] || echo ":$port")"
   else
     case "${DATADEX_BIND:-}" in
       127.*|localhost|::1|"[::1]") echo "http://localhost:${DATADEX_PORT:-8080}" ;;
-      *) echo "http://$(hostname -f 2>/dev/null || hostname):${DATADEX_PORT:-8080}" ;;
+      *) echo "http://$(this_host):${DATADEX_PORT:-8080}" ;;
     esac
   fi
 }
@@ -487,7 +505,8 @@ link_assumed() { # the address above is this host's own name (hostname -f), whic
   [ -z "${DATADEX_PUBLIC_URL:-}" ] || return 1
   if [ "${HTTPS_ON:-0}" -eq 1 ]; then [ -z "${ONTOS_HTTPS_HOST:-}" ]; return; fi
   case "${DATADEX_BIND:-}" in 127.*|localhost|::1|"[::1]") return 1 ;; esac
-  return 0
+  # On a Mac it is localhost (this_host), which opens in the Mac's own browser: not a guess there.
+  [ "$(uname -s)" != Darwin ]
 }
 json_text() { # json_text NAME: the text value of NAME in the one-line JSON on stdin (curl is all this host needs)
   sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1
@@ -783,6 +802,11 @@ rotate_key() {
   local backup stamp new_key old_file
   [ -n "${DATADEX_SECRETS_KEY:-}" ] && [ "${DATADEX_SECRETS_KEY}" != "change-me" ] \
     || die "There is no secrets key in .env to rotate from: secrets are stored in plaintext. Set DATADEX_SECRETS_KEY and run ./install.sh --update; Terazu encrypts them at start."
+  # The new key reaches .env through this host's python3 (write_env_key), after the database already holds it: a python3
+  # that doesn't run (none installed, or on a Mac Apple's stand-in until its command line tools are) is found here,
+  # before anything changes, instead of leaving the new key in a file beside .env for a person to move by hand.
+  python3 -c '' >/dev/null 2>&1 \
+    || die "--rotate-key needs python3 on this machine to write the new key into .env, and python3 doesn't run here. Install it (on a Mac: xcode-select --install), then run this again. Nothing was changed."
   cat >&2 <<EOF
 
   This takes a backup, stops the control plane for about a minute, seals every stored secret
@@ -966,6 +990,17 @@ if [ "$MODE" = offline ] && [ "$START" -eq 0 ]; then
 fi
 
 # --- 5b. Registry: pull images ----------------------------------------------
+# On a Mac with Apple Silicon, a version published before the images were built for it has no build to pull, and the
+# engine says only "no matching manifest". Told for certain, after a download fails, from the registry's own list of
+# builds for the control plane's image: it is a list, and none in it is arm64. Anything else (no list, not readable,
+# or the engine isn't arm64) leaves the download's tries as they are.
+no_build_for_this_mac() {
+  local list
+  [ "$($ENGINE version --format '{{.Server.Arch}}' 2>/dev/null)" = arm64 ] || return 1
+  list="$($ENGINE manifest inspect "${ONTOS_REGISTRY:-}ontos/control-plane:${ONTOS_VERSION:-local}" 2>/dev/null)" || return 1
+  printf '%s' "$list" | grep -q '"manifests"' || return 1
+  ! printf '%s' "$list" | grep -Eq '"architecture": *"arm64"'
+}
 if [ "$MODE" = registry ] && [ "${START:-0}" -eq 0 ]; then
   [ -n "${ONTOS_REGISTRY:-}" ] || die "registry mode needs ONTOS_REGISTRY in .env (e.g. ghcr.io/<owner>/)."
   log "Pulling images from ${ONTOS_REGISTRY}…"
@@ -975,6 +1010,9 @@ if [ "$MODE" = registry ] && [ "${START:-0}" -eq 0 ]; then
   for pull_try in 1 2 3; do
     # shellcheck disable=SC2086
     if $COMPOSE $COMPOSE_QUIET $FILES pull; then pulled=1; break; fi
+    if [ "$ENGINE" = docker ] && [ "$(uname -s)" = Darwin ] && no_build_for_this_mac; then
+      die "Version ${ONTOS_VERSION:-local} has no build for a Mac with Apple Silicon. Set ONTOS_VERSION in .env to a later release, then run ./install.sh --update."
+    fi
     if [ "$pull_try" -lt 3 ]; then
       warn "The download did not go through (try $pull_try of 3). Trying again; what already arrived is kept."
       sleep 5
@@ -1022,6 +1060,14 @@ if ! $COMPOSE $COMPOSE_QUIET $FILES up -d $FORCE_RECREATE; then
   warn "Terazu did not start. The control plane's last lines:"
   # shellcheck disable=SC2086
   $COMPOSE $FILES logs --no-log-prefix --tail 12 control-plane 2>&1 | sed 's/^/    /' >&2 || true
+  # Docker Desktop mounts only the folders it shares (by default these five) and refuses any other with "mounts
+  # denied"; the containers mount files from this folder. Said only on a Mac, and only for a folder outside them.
+  if [ "$(uname -s)" = Darwin ]; then
+    case "${SCRIPT_DIR:-$PWD}" in
+      /Users/*|/Volumes/*|/private/*|/tmp/*|/var/folders/*) ;;
+      *) warn "This folder is outside the ones Docker Desktop shares by default (/Users, /Volumes, /private, /tmp, /var/folders). If the error above says \"mounts denied\", add ${SCRIPT_DIR:-$PWD} in Docker Desktop's Settings › Resources › File sharing." ;;
+    esac
+  fi
   die "Nothing was removed. Read more with ./install.sh --logs control-plane, and run ./install.sh --$([ "${START:-0}" -eq 1 ] && echo start || echo update) to try again."
 fi
 

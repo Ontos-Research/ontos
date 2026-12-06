@@ -12,7 +12,8 @@ in the README. Written 5 Dec 2026.
 - **No model ever reads a classified column** (Restricted or above, or personal data the screening found that nobody
   has decided on), the Door's local model included. Nothing in the chat can open one.
 - Where an owner turned on the local model, the assistant may ask it a question about rows it cannot see. The rows stay
-  on your side and only a yes or no, a number or one of a few labels comes back.
+  on your side and only a yes or no, a number or one of a few labels comes back. While it is off, the assistant is not
+  offered it; a change takes effect at your next message.
 - It reads the rules and findings recorded in the workspace. A rule's condition reaches it with stand-ins for its values.
 
 ## "Only you see this" and values filled in for you
