@@ -799,8 +799,18 @@ fi
 if [ "$MODE" = registry ]; then
   [ -n "${ONTOS_REGISTRY:-}" ] || die "registry mode needs ONTOS_REGISTRY in .env (e.g. ghcr.io/<owner>/)."
   log "Pulling images from ${ONTOS_REGISTRY}…"
-  # shellcheck disable=SC2086
-  $COMPOSE $FILES pull || die "Pull failed. If the packages are private: $ENGINE login ghcr.io -u <user>"
+  # A download that is cut off is tried again (6 Dec 2026, the first real install: the registry reset a layer's
+  # download twice in a row). The engine keeps the layers that arrived, so each try goes on from there.
+  pulled=0
+  for pull_try in 1 2 3; do
+    # shellcheck disable=SC2086
+    if $COMPOSE $FILES pull; then pulled=1; break; fi
+    if [ "$pull_try" -lt 3 ]; then
+      warn "The download did not go through (try $pull_try of 3). Trying again; what already arrived is kept."
+      sleep 5
+    fi
+  done
+  [ "$pulled" -eq 1 ] || die "Pull failed three times. Run ./install.sh again when the network is steady: it goes on from where it stopped. If the packages are private: $ENGINE login ghcr.io -u <user>"
 fi
 
 # --- 5c. Build mode: build the images now, so the step below can run them ----

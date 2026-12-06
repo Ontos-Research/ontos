@@ -149,7 +149,7 @@ sample. Taking it away later is the person's decision: `./install.sh --sample-re
 |---|---|---|
 | `No container engine found` | Docker is missing or not running | Say so and stop |
 | `The Terazu trial ended` | The install ran 14 days without a license key | It still starts and people can sign in and read. Tell the person a license key from Ontos Research is needed and that they ask for one at https://terazu.pages.dev/contact: they save it as `terazu/license.key`, then you run "Updating an install" |
-| `Pull failed` | The image download did not go through | Run Step 4 once more. If it fails again, the machine may sit behind a proxy: tell the person, and stop |
+| `Pull failed` | The image download did not go through, after the installer's own three tries | Run Step 4 once more. If it fails again, the machine may sit behind a proxy: tell the person, and stop |
 | `Control plane not healthy yet` | It is still starting | Wait two minutes and run Step 5. If it still fails, show the person the last lines of `./install.sh --logs control-plane` |
 | Step 5 answers on another port only | `DATADEX_PORT` was set | Use that port |
 | The setup link does not open | The link uses this machine's own host name | See Step 6, point 2 |
