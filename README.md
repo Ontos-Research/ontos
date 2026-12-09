@@ -37,6 +37,8 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 - **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86_64) or on
   arm64. To try Terazu on your own laptop, **a Mac with Apple Silicon** and Docker Desktop also
   works: see [On a Mac](#on-a-mac).
+  **For now, Linux on x86-64 only:** version 0.1.70's images are built for Intel and AMD Linux
+  machines alone. The arm64 and Mac builds return in a later release.
   A starting size, not yet measured on a client: 4 vCPU, 8 GB of memory, 50 GB of disk.
 - **`git` and `curl`** on that machine. Only `./install.sh --rotate-key` also needs `python3`.
 - **Network:** the machine must reach the image registry `ghcr.io`, Docker Hub (for
