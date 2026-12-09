@@ -111,6 +111,8 @@ services:
       # The providers you vouch run inside your network: a model of these may serve the Door's local
       # model; none reads a column classified Restricted or above (ADR 0093, ADR 0112; blank: none is local).
       DATADEX_LOCAL_MODEL_PROVIDERS: ${DATADEX_LOCAL_MODEL_PROVIDERS:-}
+      # The models Settings › Assistant marks as recommended (blank: Terazu's own list; none: no model is marked).
+      DATADEX_RECOMMENDED_MODELS: ${DATADEX_RECOMMENDED_MODELS:-}
       # Claude on Google Cloud Vertex AI (Settings → Assistant → "Claude on Vertex AI"): the variables
       # Claude Code's own Vertex mode reads. Blank project = the one the credentials name; blank
       # region = global. Credentials: docker-compose.vertex.yml, or a key pasted in the console.
