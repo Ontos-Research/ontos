@@ -58,8 +58,8 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 needed:
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.68
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.68
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.70
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.70
 ```
 
 **2. Get the kit:**
