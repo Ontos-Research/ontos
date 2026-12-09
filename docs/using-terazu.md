@@ -21,7 +21,9 @@ Invite people in **Settings › Access › Invite**.
 1. **Check the agent.** The install enrolled its bundled agent. **Settings › Agents** lists it; it
    is live when it was seen in the last minute.
 2. **Add the connection.** In **Estate › Connections › New connection**, pick the type, fill in the
-   fields and the **Agent** that reaches the source. Use a read-only login. Save, then **Test**.
+   fields and the **Agent** that reaches the source. Use a read-only login. **Test** (beside
+   **Create connection**) tries the details before you save; a saved connection is tested again
+   from its row's menu (**⋯**).
 3. **Discover it.** The Door reads only tables Terazu has catalogued, so a connection that was
    never discovered gives an agent nothing to read. When discovery is done, its tables are under
    **Estate › Catalog**.
@@ -32,8 +34,8 @@ leaves it for later (Ontology › Objects starts it again).
 
 ## 2. Allow AI client SQL on the connection
 
-In **Estate › Connections**, on the connection's row, click **AI client SQL: off** so it reads
-**AI client SQL: on**. Without it, every Door call on that connection is refused, the assistant's
+In **Estate › Connections**, open the connection's row menu (**⋯**) and choose **Turn AI client SQL
+on**; the row's chip then reads **AI client SQL on**. Without it, every Door call on that connection is refused, the assistant's
 included. A person who manages connections (owners, admins and editors) may switch it.
 
 ## 3. Choose the assistant's model

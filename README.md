@@ -278,8 +278,8 @@ default. For Claude they replace the workspace's model (for example
 
 One more container, `assistant`, from the control plane's image. It holds none of the control
 plane's secrets (no database address, no secrets key) and publishes no port. The install makes its
-AI-client key (the account `ontos-assistant` under **Door › Agents and keys**). Every call it makes
-is on the Trail like any AI client's. On Claude it calls the model itself, so it needs the same
+AI-client key (shown as "Terazu assistant" under **Door › Agents and keys**; its stored name,
+`ontos-assistant`, is under **Technical details**). Every call it makes is on the Trail like any AI client's. On Claude it calls the model itself, so it needs the same
 egress as the control plane's model calls; the proxy settings in `.env` apply to it.
 
 If it is off, the Chat says why in a line above the earlier chat, and its log says the same:

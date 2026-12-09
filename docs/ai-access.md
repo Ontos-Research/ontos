@@ -25,21 +25,23 @@ comes back.
 
 1. A source is connected and discovered (**Estate › Connections**). The Door reads only catalogued
    tables.
-2. **AI client SQL** is on for that connection (on its row in Estate › Connections). Without it, a
+2. **AI client SQL** is on for that connection (its row's menu in Estate › Connections, **Turn AI client
+   SQL on**). Without it, a
    Door call there is refused.
 
 ## Make a key
 
-An owner or admin opens **Door › Agents and keys** (the same panel is in **Settings › Assistant**):
+An owner or admin opens **Door › Agents and keys** and clicks **New key** (the same form is in
+**Settings › Assistant › More settings**, under its own **New key**):
 
-- **MCP endpoint preset:** "Current API", "Local API" or "Custom". The endpoint is always
-  `<your Terazu address>/api/v1/mcp`.
 - **Client name:** one per developer or agent.
 - **What the key opens:** the door (SQL through the Door's rule, the local model, names and types),
   governed answers (certified answers, Measures, context and building), or both.
 - **Key expires after:** 30, 90 (the default) or 180 days, or a year.
+- **Door address:** "Current API", "Local API" or "Custom". The address is always
+  `<your Terazu address>/api/v1/mcp`.
 
-Click **Make AI-client key**. The key starts with `ddx_ai_`. **Copy it now: Terazu does not show it
+Click **Create key**. The key starts with `ddx_ai_`. **Copy it now: Terazu does not show it
 again.** The panel's **Test initialize**, **Test tools/list** and **Test connection list** check it
 from the console.
 
