@@ -71,6 +71,15 @@ Ask them in Chat, one at a time. Under each is what a good answer finds.
 5. "Is the shipping fee in the orders table in cents?"
    It was until 1 July 2025, and is in currency units since.
 
+## The sample guide in Chat
+
+While the sample is loaded, **Sample guide** by the Chat's message box opens a panel beside the conversation with these
+five questions, one card each: the question (**Put it in the message box** fills the box and sends nothing), what a
+good answer finds, the trap, what Terazu does there, and your own marks, **It got it** or **It missed it**. The
+assistant never reads the guide: only a person signed in to the console is served it, and your marks stay in your
+browser. The button is gone once the sample is removed. The guide's words live in the sample's `manifest.json`.
+While the sample is loaded, Home shows up to three of these questions under its question box and **Open the sample guide**.
+
 ## When it doesn't work
 
 - "Terazu isn't running here": start it with `./install.sh --start`, then run the command again.

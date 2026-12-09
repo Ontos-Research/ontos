@@ -28,6 +28,16 @@ in the README. Written 5 Dec 2026.
   **Run again for me** when the rows are no longer held (they are kept for 60 minutes, and not across a restart).
 - If you copy a filled answer and paste it back into the chat, the model gets the value as your own words.
 
+**Taking a result with you.** An opened box has three quiet buttons on its top line. **Copy** puts its rows on your
+clipboard with the column names, ready to paste into a spreadsheet. **Download** saves them as a CSV file named from
+what the step was for and today's date. **Chart** shows the same rows as bars (names against numbers) or a line (dates
+or periods against numbers); **Table** brings the table back. Chart is there only when the rows fit one of those
+shapes and are few enough to read. All three use the rows your page already holds: nothing of them goes to the server
+or the model. A box that holds fewer rows than the result had says so on the button ("Copy the 500 rows held"). A
+column your role may not read stays empty in a copy or a file. Each copy and download goes on the audit trail first,
+saying only how it left and how many rows, never a value or a column's name; if that record can't be written, nothing
+is copied or saved.
+
 ## Reading an answer
 
 - The answer comes first. What the assistant checked, what it could not check and the SQL are folded under
@@ -35,7 +45,8 @@ in the README. Written 5 Dec 2026.
 - A badge says where the figures come from: **Certified figure** (a Measure a person certified, with its receipt in the
   answer) or **Draft figure** (a query the assistant wrote in this chat, which no one has certified).
 - Each step is one line. **Show details** on a query's line opens your rows, what the model got and the query checks.
-  "Ran for you only" means the Door refused the query for the model but ran it for you.
+  "Ran for you only" means the Door refused the query for the model but ran it for you; opened, one sentence says what
+  the Door kept from the model, and **Why** shows the Door's own words to the model.
 
 ## When it asks to see data: the permission card
 
@@ -71,6 +82,12 @@ filled in (above).
 - **Up arrow** in an empty message box brings back your last message; press it again to go further back, **Down** to
   come forward.
 - If a turn ends with no reply, **Ask it to go on** sends one short message to continue.
+- While the made-up sample company is loaded, a **Sample guide** button by the message box opens a panel beside the
+  chat with five questions to try and what a good answer finds; the assistant never reads it
+  ([`the-sample-company.md`](the-sample-company.md)).
+- **Your chats** on a phone or a narrow window: where the list beside the pages is hidden, **Your chats** at the top of
+  the chat opens it in a panel, with **New chat**. The model's own name shows by the message box; its full name is on
+  the control's tooltip.
 
 ## What it records
 
