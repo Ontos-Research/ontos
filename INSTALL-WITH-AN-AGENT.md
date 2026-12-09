@@ -134,8 +134,8 @@ From the installer's output, give the person these, once:
 Then tell them what to do in the console, in this order:
 
 1. Open the setup link and create the account.
-2. Connect a database: Estate › Connections › New connection, then Test, then Discover.
-3. On that connection's row, switch **AI client SQL** on. Until then every question is refused.
+2. Connect a database: Estate › Connections › New connection, then Test (in the row's menu), then Discover.
+3. In that connection's row menu, choose **Turn AI client SQL on**. Until then every question is refused.
 4. If they saved no `model.key`: choose a model in Settings › Assistant.
 5. Open Chat and ask a question.
 
