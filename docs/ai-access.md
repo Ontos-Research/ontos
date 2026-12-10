@@ -53,12 +53,20 @@ The client runs the stdio bridge on the developer's machine. The bridge is in th
 Copy the command from the key panel's **Claude Code and Codex** box. It reads like this:
 
 ```bash
-claude mcp add --transport stdio --env DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' --env DATADEX_REMOTE_MCP_API_KEY='ddx_ai_…' ontos -- python3 '/ABSOLUTE/PATH/TO/ontos/apps/mcp-gateway/remote_mcp_stdio_bridge.py'
-codex mcp add ontos --env DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' --env DATADEX_REMOTE_MCP_API_KEY='ddx_ai_…' -- python3 '/ABSOLUTE/PATH/TO/ontos/apps/mcp-gateway/remote_mcp_stdio_bridge.py'
+claude mcp add ontos -e DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' -e DATADEX_REMOTE_MCP_API_KEY='ddx_ai_…' -- python3 '/ABSOLUTE/PATH/TO/ontos/mcp/remote_mcp_stdio_bridge.py'
+codex mcp add ontos --env DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' --env DATADEX_REMOTE_MCP_API_KEY='ddx_ai_…' -- python3 '/ABSOLUTE/PATH/TO/ontos/mcp/remote_mcp_stdio_bridge.py'
 ```
 
 **Replace the path** with where the bridge is on that machine: in a clone of this repository, that
 is `<clone>/mcp/remote_mcp_stdio_bridge.py`. The console can't know it, so it prints a placeholder.
+
+The name comes first, then each setting, then `--` and the bridge. Add `--scope user` to have it in every folder, not
+only the one you ran it in.
+
+**Behind a company proxy:** if the machine sends web traffic through a proxy (`HTTP_PROXY`, `HTTPS_PROXY`), the
+client's call to Terazu must not go through it, or it comes back as `HTTP 407`. When Terazu is on the same machine,
+use `http://127.0.0.1:<port>/api/v1/mcp`: the bridge reaches that address directly. For any other address, add the
+Door's host to `NO_PROXY` and `no_proxy` (`-e NO_PROXY=<host> -e no_proxy=<host>` in the `claude mcp add` line).
 
 Other MCP clients use the **Claude Desktop-style config** box: a server that runs
 `python3 <bridge>` with `DATADEX_REMOTE_MCP_URL` and `DATADEX_REMOTE_MCP_API_KEY` in its
@@ -112,3 +120,27 @@ The Door is built for an honest agent that may leak by mistake, not for a hostil
 yes-or-no answers and labels can narrow down a value; an opened column gives its values; and
 Terazu governs what it sends, not what a person copies out of the console into a chat. Classify
 what must stay inside: Restricted or above, in **Estate › Catalog**.
+
+## Asking a person: `door.ask_person` and `door.asked` (ADR 0115)
+
+An AI client may ask a person in the workspace for what the Door keeps from it. Off for every key until a workspace
+owner turns it on: Door › Agents and keys, the client's **More** menu, **Let it ask a person** (**Stop it asking a
+person** turns it off). Two kinds:
+
+- **measure** (`note_id`): a standing finding's check is measured by a person. The figure stays with the person (on the
+  finding's card in Learned); the agent learns only that it was measured, and `note.list` gives the measurement's date
+  with the figure withheld.
+- **view** (`connection_id`, `sql`): an aggregate whose figures come from closed columns (SUM, AVG, MIN, MAX), given to
+  the agent once if a person allows it, at most 50 rows. Never rows. A view that filters, groups, counts or orders on a
+  closed column is refused with the reason and the offer of a measure; a classified column is never shown.
+
+The person answers under **Waiting for you** on Door › Overview: **Measure for me** or **Allow once**, and **Refuse** in
+the row's menu. The agent reads where its asks stand with `door.asked`, and collects a once-allowed result with
+`door.asked {ask_id}`. At most 5 asks wait at once and 20 a day per key; an ask lapses after 7 days; a refusal is final;
+revoking the key cancels its asks. Every ask and answer is in the audit trail, by names and counts.
+
+## Bring an existing project into Terazu
+
+The skill in [`skills/bring-a-project-to-terazu`](../skills/bring-a-project-to-terazu/SKILL.md) tells a connected client how to
+read a project's own notes and queries and record what matches as drafts for a person to review. Copy the folder into
+the client's skills folder (for Claude Code: `~/.claude/skills/`).

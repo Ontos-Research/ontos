@@ -41,6 +41,27 @@ def error_response(request_id: Any, code: int, message: str) -> Dict[str, Any]:
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
 
 
+def _door_host(url: str) -> str:
+    from urllib.parse import urlparse
+    return (urlparse(url).hostname or "").lower()
+
+
+def _opener(url: str):
+    """The Door on this very machine is never reached through a web proxy: a proxy set in the environment (a company's
+    outbound proxy) can't reach this machine's loopback address and answers for it with its own error page."""
+    if _door_host(url) in ("127.0.0.1", "localhost", "::1"):
+        return request.build_opener(request.ProxyHandler({}))
+    return request.build_opener()
+
+
+def _proxy_refused(url: str) -> str:
+    host = _door_host(url) or "the Door's host"
+    return ("A web proxy between this machine and Terazu refused the call (HTTP 407, Proxy Authorization Required). "
+            "The Door is inside your network, so the call should not go through the proxy: add the Door's host to "
+            f"NO_PROXY for this MCP server (for example  -e NO_PROXY={host} -e no_proxy={host} ), or use "
+            "http://127.0.0.1:<port>/api/v1/mcp when Terazu runs on this machine.")
+
+
 def call_remote_mcp(message: Dict[str, Any]) -> Dict[str, Any]:
     api_key = remote_mcp_api_key()
     if not api_key:
@@ -60,10 +81,12 @@ def call_remote_mcp(message: Dict[str, Any]) -> Dict[str, Any]:
     try:
         # Long enough for a build run's wrappers at their longest (600 s each, ADR 0097) and the agent's
         # margin; DATADEX_REMOTE_MCP_TIMEOUT changes it.
-        with request.urlopen(req, timeout=float(os.environ.get("DATADEX_REMOTE_MCP_TIMEOUT") or 900)) as response:
+        with _opener(remote_mcp_url()).open(req, timeout=float(os.environ.get("DATADEX_REMOTE_MCP_TIMEOUT") or 900)) as response:
             return json.loads(response.read().decode("utf-8"))
     except error.HTTPError as exc:
-        body = exc.read().decode("utf-8")
+        if exc.code == 407:
+            return error_response(message.get("id"), -32000, _proxy_refused(remote_mcp_url()))
+        body = exc.read().decode("utf-8", "replace")
         try:
             payload = json.loads(body)
             message_text = payload.get("error", {}).get("message") or body
