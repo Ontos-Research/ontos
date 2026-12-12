@@ -12,7 +12,7 @@ your data or anyone's.
 - A **shop system** (schema `meridian_oltp`, 22 tables): the system of record, where orders, customers, stores and
   products live.
 - A **warehouse** (schema `meridian_dw`, 28 tables), fed from the shop system by a nightly load. The load carries
-  deliberate faults, as real ones do, so the two do not always agree.
+  deliberate faults, as real ones do, so the two do not always agree. The load's code is stored as procedures.
 - **Nine Cognos reports** and their model, which disagree with each other about figures such as the customer count.
 
 In all, 50 tables and 1,369,757 rows. They sit in a database of their own, `meridian_sample`, in the install's own
