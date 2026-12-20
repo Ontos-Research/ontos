@@ -7,10 +7,10 @@ description: Carry what an existing data project knows (its SQL, dbt models, not
 
 You are in a person's existing data project. Read what it knows (which tables it uses, how it joins them, which rows
 count, the data problems it works around, the queries it trusts) and record that in Terazu as draft notes on the
-catalogued tables, through Terazu's Door (the MCP server, named `ontos` in the install guide's command; some installs
-name it `terazu`). A person then confirms each note in Terazu's console. Nothing you record is confirmed until they do.
+catalogued tables, through Terazu's Door (the MCP server, named `terazu` in the install guide's command; a client
+added before 19 Dec 2026 may name it `ontos`). A person then confirms each note in Terazu's console. Nothing you record is confirmed until they do.
 
-Claude Code shows the Door's tools with a prefix (for example `mcp__ontos__` before the name). The names below are the
+Claude Code shows the Door's tools with a prefix (for example `mcp__terazu__` before the name). The names below are the
 Door's own. Use only these tools, with the arguments their schemas list. If a tool below is not in your list, your key
 was not given it: say so in one sentence and go on without it, or stop where a step needs it.
 

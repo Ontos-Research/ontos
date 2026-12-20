@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "terazu": {
+      "command": "python3",
+      "args": ["/opt/ontos/remote_mcp_stdio_bridge.py"],
+      "env": {
+        "DATADEX_REMOTE_MCP_URL": "https://ontos.company.example/api/v1/mcp"
+      }
+    }
+  }
+}

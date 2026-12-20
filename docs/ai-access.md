@@ -47,21 +47,25 @@ from the console.
 
 ## Connect Claude Code or Codex
 
-The client runs the stdio bridge on the developer's machine. The bridge is in this repository at
-`mcp/remote_mcp_stdio_bridge.py`. It needs Python 3 and nothing else.
+The client runs the stdio bridge on the developer's machine. It needs Python 3 and nothing else.
 
-Copy the command from the key panel's **Claude Code and Codex** box. It reads like this:
+Copy the lines from the key panel's **Claude Code and Codex** box. The first box sets things up: it makes a folder only
+you can read, downloads the bridge from your own Terazu and checks it against the SHA-256 the console shows, then asks
+for the key and writes it to a file. The key is never on a command line. The bridge is also in this repository at
+`mcp/remote_mcp_stdio_bridge.py`.
+
+The second box adds the server. It reads like this:
 
 ```bash
-claude mcp add ontos -e DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' -e DATADEX_REMOTE_MCP_API_KEY='ddx_ai_…' -- python3 '/ABSOLUTE/PATH/TO/ontos/mcp/remote_mcp_stdio_bridge.py'
-codex mcp add ontos --env DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' --env DATADEX_REMOTE_MCP_API_KEY='ddx_ai_…' -- python3 '/ABSOLUTE/PATH/TO/ontos/mcp/remote_mcp_stdio_bridge.py'
+claude mcp add terazu --env DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' --env DATADEX_REMOTE_MCP_API_KEY_FILE="$HOME/.config/terazu/ai-client-key" -- python3 "$HOME/.config/terazu/remote_mcp_stdio_bridge.py"
+codex mcp add terazu --env DATADEX_REMOTE_MCP_URL='https://<your Terazu address>/api/v1/mcp' --env DATADEX_REMOTE_MCP_API_KEY_FILE="$HOME/.config/terazu/ai-client-key" -- python3 "$HOME/.config/terazu/remote_mcp_stdio_bridge.py"
 ```
-
-**Replace the path** with where the bridge is on that machine: in a clone of this repository, that
-is `<clone>/mcp/remote_mcp_stdio_bridge.py`. The console can't know it, so it prints a placeholder.
 
 The name comes first, then each setting, then `--` and the bridge. Add `--scope user` to have it in every folder, not
 only the one you ran it in.
+
+Use an `https` address for Terazu where you can. On a plain `http` address the SHA-256 check only guards against a
+broken download.
 
 **Behind a company proxy:** if the machine sends web traffic through a proxy (`HTTP_PROXY`, `HTTPS_PROXY`), the
 client's call to Terazu must not go through it, or it comes back as `HTTP 407`. When Terazu is on the same machine,
@@ -69,17 +73,22 @@ use `http://127.0.0.1:<port>/api/v1/mcp`: the bridge reaches that address direct
 Door's host to `NO_PROXY` and `no_proxy` (`-e NO_PROXY=<host> -e no_proxy=<host>` in the `claude mcp add` line).
 
 Other MCP clients use the **Claude Desktop-style config** box: a server that runs
-`python3 <bridge>` with `DATADEX_REMOTE_MCP_URL` and `DATADEX_REMOTE_MCP_API_KEY` in its
+`python3 <bridge>` with `DATADEX_REMOTE_MCP_URL` and `DATADEX_REMOTE_MCP_API_KEY_FILE` in its
 environment.
 
 The bridge reads:
 
 - `DATADEX_REMOTE_MCP_URL`: the Door (default `http://127.0.0.1:8080/api/v1/mcp`);
-- the key from `DATADEX_REMOTE_MCP_API_KEY`, else `DATADEX_API_KEY`, else the file named by
-  `DATADEX_REMOTE_MCP_API_KEY_FILE`, else `~/.config/ontos/ai-client-key` (keep it mode 600);
+- the key from the file named by `DATADEX_REMOTE_MCP_API_KEY_FILE`, which is then its only source. The file must be
+  a plain file that only you can read (mode 600); the bridge refuses a link, an empty file, or a file others can
+  read, and says how to fix it. With no file named, it still reads `DATADEX_REMOTE_MCP_API_KEY`, as before;
 - `DATADEX_REMOTE_MCP_TIMEOUT`: seconds to wait for a reply (default 900).
 
-`claude mcp list` then shows `ontos`. The client's first Door call shows on **Door › Trail**.
+The bridge refuses every redirect, so the key is never sent to another address.
+
+For a managed setup, `claude-code/` in this repository holds an example `managed-mcp.json` and `managed-settings.json`.
+
+`claude mcp list` then shows `terazu`. The client's first Door call shows on **Door › Trail**.
 
 Then give the agent its working rules: paste the section "Working rules for Terazu" from
 [`working-rules-for-ai-clients.md`](working-rules-for-ai-clients.md) into the `CLAUDE.md` or

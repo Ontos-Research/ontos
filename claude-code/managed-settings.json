@@ -1,0 +1,22 @@
+{
+  "allowManagedMcpServersOnly": true,
+  "allowedMcpServers": [
+    { "serverCommand": ["python3", "/opt/ontos/remote_mcp_stdio_bridge.py"] }
+  ],
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Bash(psql *)",
+      "Bash(pg_dump *)",
+      "Bash(sqlcmd *)",
+      "Bash(bcp *)",
+      "Bash(sqlplus *)",
+      "Bash(sqlcl *)",
+      "Bash(bq *)",
+      "Bash(snowsql *)",
+      "Bash(mysql *)",
+      "Bash(mongosh *)",
+      "Bash(duckdb *)"
+    ]
+  }
+}
