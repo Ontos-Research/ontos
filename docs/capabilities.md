@@ -38,13 +38,17 @@ connected it opens on **Connect a source**. After a first discovery it offers th
 
 ## Door: AI access
 
-- **Overview.** Whether the Door is closed (the default) or open, which columns and tables are
-  open to the hosted model, which closed columns only hold labels, the local model, what each chat
-  is allowed (**Allowed in chats**, with **Stop**), and where AI clients may run SQL.
+- **Overview.** The level (Names only, Names and counts, which is the default, Approved columns, or
+  Open), each saying what leaves and what doesn't; the columns people asked for; which columns and
+  tables are open to the hosted model; what is allowed in a chat or for some days, with **Stop**; the
+  meanings people chose for a value; which closed columns only hold labels; stored code shown whole;
+  canaries, made-up values an owner plants to see whether they leave; the local model; and where AI
+  clients may run SQL.
 - **Agents and keys.** Make an AI-client key per developer or agent, see when it was last used,
   revoke it.
-- **Trail.** Every Door call, newest first: who asked, what came back, and why it was answered,
-  withheld or refused. Owners and admins read each call whole; everyone else sees it masked.
+- **Trail.** Every call through the Door, newest first: who asked, what came back, and why it was
+  answered, withheld or refused. Owners and admins read each call whole; everyone else sees it masked.
+  An owner can also ask **Did this value leave?**.
 
 ## The chat
 

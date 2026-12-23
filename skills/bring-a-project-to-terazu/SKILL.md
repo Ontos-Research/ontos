@@ -34,7 +34,8 @@ The project's name: the one the person gave when they ran this, else the project
 ## 1. Check the connection
 
 1. Call `brief.read` (no arguments). If the call fails or the tools are missing, stop: "Claude Code is not connected to
-   Terazu: add the Door as the install guide's step 4 says (`claude mcp list` should show it), then run this again."
+   Terazu: add the Door as `docs/ai-access.md` says where it connects Claude Code or Codex (it is in the folder Terazu
+   was installed from; `claude mcp list` should show the server), then run this again."
 2. Call `connection.list_connections`. Keep each connection's `id`, `name` and `type`. If there are none, stop: "Terazu
    has no connection yet, so there is nothing to match this project to: a workspace owner adds one in Estate ›
    Connections."
@@ -110,8 +111,9 @@ values.
 - **A trusted query**: `SELECT COUNT(*) AS row_count FROM (<the query>) AS q`, to see it runs. Do not fetch its rows.
 
 What the Door withholds stays withheld:
-- A refusal (`refused`, with `reason` and `why`) is the Door's rule, not an error. Where a written value is compared
-  with a closed column, the check cannot run: list it as not checked, with the refusal's reason.
+- A refusal (`refused`, with `reason` and `why`) is the Door's rule, not an error. A written value compared with a
+  closed column runs when that column holds short codes or dates, and gives a count, kept from you below 10; on any
+  other closed column it is refused. List a refused or kept check as not checked, with its reason.
 - If `door.ask_local` is in your tools, you may ask it once in its fixed form (yes_no, number or a label) before you
   give up on a value check. Off, refused or `no_answer`: list it as not checked.
 - When a check needs a value you cannot see, say so in the report: the person can ask Terazu's own assistant in the

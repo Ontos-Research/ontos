@@ -11,9 +11,10 @@ on your own Linux machine as two parts:
 - the **control plane**: the API and the console, with its own PostgreSQL database;
 - the **secure agent**: it connects out to your sources and runs every read there.
 
-AI clients and the Terazu assistant reach your data only through **the Door**. The Door is closed
-by default: a model gets table and column names, types and counts, and no values. A column
-classified Restricted or above is read by no model. Every call is on the Door's Trail.
+AI clients and the Terazu assistant reach your data only through **the Door**. At its default
+level, Names and counts, a model gets table and column names, types and counts, and no values. A
+workspace owner chooses among four levels on **Door › Overview**. A column classified Restricted or
+above is read by no model. Every call is on the Door's Trail.
 
 ## Read more
 
@@ -34,11 +35,9 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 
 ## What to have
 
-- **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86_64) or on
-  arm64. To try Terazu on your own laptop, **a Mac with Apple Silicon** and Docker Desktop also
-  works: see [On a Mac](#on-a-mac).
-  **For now, Linux on x86-64 only:** version 0.1.77's images are built for Intel and AMD Linux
-  machines alone. The arm64 and Mac builds return in a later release.
+- **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86-64).
+  Version 0.1.78's images are built for Linux on Intel and AMD processors only: on an ARM Linux machine or
+  a Mac with Apple Silicon the installer says so and stops before it downloads anything.
   A starting size, not yet measured on a client: 4 vCPU, 8 GB of memory, 50 GB of disk.
 - **`git` and `curl`** on that machine. Only `./install.sh --rotate-key` also needs `python3`.
 - **Network:** the machine must reach the image registry `ghcr.io`, Docker Hub (for
@@ -58,8 +57,8 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 needed:
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.77
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.77
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.78
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.78
 ```
 
 **2. Get the kit:**
@@ -153,6 +152,10 @@ provider) and SCIM provisioning are set up in **Settings › Access**.
 
 ## On a Mac
 
+**Not with version 0.1.78:** its images are built for Linux on Intel and AMD processors, so `./install.sh`
+stops on a Mac with Apple Silicon and says so. Use a Linux machine with an Intel or AMD processor. The rest
+of this section is for a version whose images are built for arm64 too.
+
 For trying Terazu on your own Mac, not for a server. It needs:
 
 - a Mac with Apple Silicon (M1 or later);
@@ -162,8 +165,7 @@ For trying Terazu on your own Mac, not for a server. It needs:
   Settings › Resources › File sharing.
 
 Then run `./install.sh` in this folder, as on Linux. Docker Desktop pulls the build made for the
-Mac's processor. A version published before the Mac builds has none: the installer says so, and you
-set `ONTOS_VERSION` in `.env` to a later release.
+Mac's processor.
 
 The setup link and the console's address use `localhost`, which opens in the Mac's own browser:
 `http://localhost:8080/operator`. A first install on a Mac answers on that Mac only
@@ -230,7 +232,7 @@ home-goods retailer. Every name, person and figure in it is invented.
 that can only read it, in the install's PostgreSQL server. In the workspace the assistant serves it
 adds two connections, **Meridian Retail (sample): shop system** and **Meridian Retail (sample):
 warehouse**, starts their discovery, imports their Cognos reports and turns AI client SQL on for
-both. The Door stays closed. Discovery takes a minute or two; then open **Chat**.
+both. No column is opened and the Door's level is left as it is. Discovery takes a minute or two; then open **Chat**.
 
 `--sample-remove` deletes the two connections with their catalog and drops the database and its
 login. Notes anyone wrote about the sample stay. What it holds and five first questions:
@@ -241,8 +243,9 @@ login. Notes anyone wrote about the sample stay. What it holds and five first qu
 The Terazu assistant is the console's Chat working as an agent. It reaches your data only through
 the Door, with a key of its own. It shows a result's rows to you alone, and can place their values
 in its answer without seeing them. When it needs to see columns the Door withholds, it asks you on
-a card: this result once, for this chat, or, for a workspace owner, for good after a second step.
-It never reads a classified column. It records what it learns as notes, which a person confirms.
+a card: this result once, for this chat, for you for some days (at the level Approved columns), or,
+for a workspace owner, for good after a second step. It never reads a classified column. It records
+what it learns as notes, which are used at once and which a person can confirm, edit or remove.
 What a person meets in it: [`docs/the-assistant-chat.md`](docs/the-assistant-chat.md).
 
 A fresh install includes it. It serves one workspace per install, the one the install made
@@ -255,7 +258,8 @@ The assistant works with the model the workspace chooses in **Settings › Assis
 provider's API key or your own endpoint:
 
 - OpenAI, DeepSeek, Groq or Gemini;
-- Claude, with an Anthropic API key (`sk-ant-…`);
+- Claude, with an Anthropic API key (`sk-ant-…`); Opus 5.6 needs 30-day data retention at Anthropic, so an account with
+  zero data retention may be refused it (Sonnet 5.6 and the 5.5 models don't need it);
 - Claude on Vertex AI (below);
 - Ollama, or your own OpenAI-compatible endpoint.
 
@@ -274,7 +278,7 @@ against the workspace's daily allowance (**Settings › Usage**).
 
 `ONTOS_ASSISTANT_MODELS` in `.env` is optional: more models the chat offers, the first the
 default. For Claude they replace the workspace's model (for example
-`claude-sonnet-5-5,claude-haiku-5-5`); for any other provider they follow it.
+`claude-sonnet-5-6,claude-haiku-5-5`); for any other provider they follow it.
 
 ### What runs
 
@@ -438,6 +442,15 @@ secret the install doesn't have yet, or the license key from `./license.key`. Th
 brings its database up to date when it starts. It refuses to start if a required step fails, and
 says which.
 
+Update in the folder you installed from. In any other folder (a second clone, say) the installer stops
+and says that Terazu is already installed on this machine: only the `.env` it was installed with opens
+its database. Copy that `.env` into the new folder, with `tls/`, `siem/`, `google_service_account.json`,
+`claude_code_oauth_token` and `docker-compose.override.yml` where you made any, then run
+`./install.sh --update` there.
+
+The Door's settings in `.env` (their names start with `DATADEX_DOOR_`) take effect from 0.1.78 on.
+Before, nothing read them: check any you had put there.
+
 An install made before 0.1.67 keeps its own `.env`. Where `ONTOS_ASSISTANT_WORKSPACE` is blank, the
 assistant stays off after the update. To turn it on, set `ONTOS_ASSISTANT_WORKSPACE=default` in
 `.env` (or the workspace's id, slug or name) and run `./install.sh --update` once. From then on,
@@ -492,6 +505,17 @@ and audit trail, and the stored connection secrets. It cannot be undone. Take a 
 ./install.sh --stop
 docker compose -f docker-compose.yml -f docker-compose.assistant.yml down -v   # removes the data volumes too
 ```
+
+That needs the folder and its `.env`. When they are gone and you want to start again from nothing,
+this removes the same containers and volumes by name:
+
+```bash
+docker rm -f $(docker ps -aq --filter label=com.docker.compose.project=ontos)
+docker volume rm ontos_pgdata ontos_seed
+```
+
+Then `./install.sh` installs afresh. It never starts over an existing `ontos_pgdata`: without the `.env`
+that made it, nothing opens the data in it.
 
 ## License and support
 

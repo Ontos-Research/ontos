@@ -17,13 +17,15 @@ customer's own Linux host.
 | `README.md` | Install guide: what to have, install, the trial and the license key, the sample company, the assistant, update, manage |
 | `INSTALL-WITH-AN-AGENT.md` | Step-by-step instructions for a coding agent asked to install Terazu on the machine it works on |
 | `.env.example` | Every setting, described. The first run of `install.sh` reads the registry and version from it and writes `.env` itself; nobody copies it by hand |
-| `install.sh` | Writes `.env`, generates keys, asks at most for the model's API key and the license key (neither when `model.key` and `license.key` are beside it, or with no terminal), pulls the images, starts the stack, prints the first owner's link; also `--update`, `--sample`, `--sample-remove`, `--backup`, `--restore`, `--rotate-key`, `--support-bundle`, `--logs` |
+| `install.sh` | Writes `.env`, generates keys, asks at most for the model's API key and the license key (neither when `model.key` and `license.key` are beside it, or with no terminal), pulls the images, starts the stack, prints the first owner's link; also `--update`, `--sample`, `--sample-remove`, `--backup`, `--restore`, `--rotate-key`, `--support-bundle`, `--logs`, `--status`, `--start`, `--stop`, `--setup-link` |
 | `docker-compose.yml` | The stack: PostgreSQL, the control plane, one secure agent |
 | `docker-compose.*.yml` | Overlays `install.sh` adds: the assistant (on a fresh install), and when needed Vertex AI's key, a Claude Code token, HTTPS, a proxy's CA |
 | `Caddyfile` | The HTTPS proxy's configuration |
 | `agent-entrypoint.sh`, `sitecustomize.py` | Mounted into the containers by the compose file |
 | `cosign.pub` | The public key that checks the images' signatures |
 | `docs/` | What Terazu does and how to use it |
+| `claude-code/` | Claude Code's managed settings, for a company that rolls Terazu out to its developers |
+| `skills/` | A Claude Code skill that brings an existing data project into Terazu |
 | `mcp/remote_mcp_stdio_bridge.py` | The bridge an MCP client (Claude Code, Codex) runs to reach Terazu's Door |
 
 ## What Terazu is
@@ -34,8 +36,9 @@ certify), checks numbers, and lets AI agents work on the data while the values s
 network. Terazu drafts from what the estate declares; a person certifies.
 
 A secure agent inside the customer's network connects out to the sources and runs every read
-there. AI clients and the Terazu assistant reach the data only through the Door: closed by
-default, it gives a model names, types and counts, and no values.
+there. AI clients and the Terazu assistant reach the data only through the Door: at its default
+level, Names and counts, it gives a model names, types and counts, and no values. A workspace owner
+chooses among four levels.
 
 Read next:
 
@@ -67,8 +70,8 @@ open `.env`, `license.key` or `model.key`.
   what is allowed. Do not try to work around it.
 - **No model reads a classified column** (Restricted or above, or personal data the screening
   found and nobody has decided on). Nothing an agent sends opens one.
-- **Every Door call is on the Door's Trail**, under the key that made it. Catalog calls are in the
-  audit trail.
+- **Every call through the Door is on the Door's Trail**, catalog lookups included, under the key that
+  made it.
 - **What an agent records is a draft.** A note (a rule, a finding, an accepted query) is used at
   once, marked as not confirmed, until a person confirms it.
 - **The license is checked offline.** There is no phone-home. Without a license key an install

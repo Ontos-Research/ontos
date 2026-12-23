@@ -16,7 +16,7 @@ services:
     environment:
       ONTOS_ASSISTANT_WORKSPACE: ${ONTOS_ASSISTANT_WORKSPACE:-}
       # Optional: more models the chat offers, first the default. For Claude they replace the workspace's model
-      # (claude-sonnet-5-5,claude-haiku-5-5); for any other provider they follow it. Blank: the model the workspace chose.
+      # (claude-sonnet-5-6,claude-haiku-5-5); for any other provider they follow it. Blank: the model the workspace chose.
       ONTOS_ASSISTANT_MODELS: ${ONTOS_ASSISTANT_MODELS:-}
 
   assistant:

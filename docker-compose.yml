@@ -50,6 +50,16 @@ services:
       # egress to the public API is blocked from this host.
       DATADEX_OPENAI_RESPONSES_URL: ${DATADEX_OPENAI_RESPONSES_URL:-}
       DATADEX_GROQ_URL: ${DATADEX_GROQ_URL:-}
+      # The other providers' addresses: each default is the control plane's own, since a blank would replace it.
+      DATADEX_DEEPSEEK_URL: ${DATADEX_DEEPSEEK_URL:-https://api.deepseek.com/chat/completions}
+      DATADEX_DEEPSEEK_ANTHROPIC_URL: ${DATADEX_DEEPSEEK_ANTHROPIC_URL:-https://api.deepseek.com/anthropic/v1/messages}
+      DATADEX_GEMINI_URL: ${DATADEX_GEMINI_URL:-https://generativelanguage.googleapis.com/v1beta/openai/chat/completions}
+      DATADEX_ANTHROPIC_URL: ${DATADEX_ANTHROPIC_URL:-https://api.anthropic.com/v1/messages}
+      # 1 turns off the Claude Code readiness check at start.
+      DATADEX_DISABLE_CLAUDE_WARMUP: ${DATADEX_DISABLE_CLAUDE_WARMUP:-}
+      # OpenLineage events: sent only when set.
+      DATADEX_OPENLINEAGE_URL: ${DATADEX_OPENLINEAGE_URL:-}
+      DATADEX_OPENLINEAGE_EXTRA_URLS: ${DATADEX_OPENLINEAGE_EXTRA_URLS:-}
       # First-boot LLM settings for the seeded workspace (written once; the UI
       # owns it thereafter).
       DATADEX_SEED_LLM_PROVIDER: ${DATADEX_SEED_LLM_PROVIDER:-}
@@ -111,6 +121,19 @@ services:
       # The providers you vouch run inside your network: a model of these may serve the Door's local
       # model; none reads a column classified Restricted or above (ADR 0093, ADR 0112; blank: none is local).
       DATADEX_LOCAL_MODEL_PROVIDERS: ${DATADEX_LOCAL_MODEL_PROVIDERS:-}
+      # The Door's settings for the whole install (the connect guide, "Opening a column, the door, and the local model").
+      # Blank is the same as unset. DATADEX_DOOR_RULE=step1 is the strictest rule, and ./install.sh --status says when it
+      # is on. Compose hands on only the names listed here: a new Door setting is added here too.
+      DATADEX_DOOR_RULE: ${DATADEX_DOOR_RULE:-}
+      DATADEX_DOOR_READS_PER_KEY_PER_DAY: ${DATADEX_DOOR_READS_PER_KEY_PER_DAY:-}
+      DATADEX_DOOR_BYTES_PER_KEY_PER_DAY: ${DATADEX_DOOR_BYTES_PER_KEY_PER_DAY:-}
+      DATADEX_DOOR_VALUE_ANSWERS_PER_KEY_PER_DAY: ${DATADEX_DOOR_VALUE_ANSWERS_PER_KEY_PER_DAY:-}
+      DATADEX_DOOR_CHECKS_MAX: ${DATADEX_DOOR_CHECKS_MAX:-}
+      DATADEX_DOOR_STANDIN_DAYS: ${DATADEX_DOOR_STANDIN_DAYS:-}
+      DATADEX_DOOR_LABELS_MAX_VALUES: ${DATADEX_DOOR_LABELS_MAX_VALUES:-}
+      DATADEX_DOOR_LABELS_MIN_ROWS: ${DATADEX_DOOR_LABELS_MIN_ROWS:-}
+      DATADEX_DOOR_LABELS_MIN_TABLE_ROWS: ${DATADEX_DOOR_LABELS_MIN_TABLE_ROWS:-}
+      DATADEX_DOOR_LABELS_TABLES_MAX: ${DATADEX_DOOR_LABELS_TABLES_MAX:-}
       # The models Settings › Assistant marks as recommended (blank: Terazu's own list; none: no model is marked).
       DATADEX_RECOMMENDED_MODELS: ${DATADEX_RECOMMENDED_MODELS:-}
       # Claude on Google Cloud Vertex AI (Settings → Assistant → "Claude on Vertex AI"): the variables

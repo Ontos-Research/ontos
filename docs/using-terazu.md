@@ -54,8 +54,8 @@ menu; **+** starts a new one.
 
 Ask a question about your data. What happens:
 
-- The assistant finds the tables and sends its queries through the Door. While the Door is closed,
-  its model gets names, types and counts, and no values.
+- The assistant finds the tables and sends its queries through the Door. At the Door's
+  default level, Names and counts, its model gets names, types and counts, and no values.
 - The rows the Door kept from the model show to you alone, in a box marked **Only you see this**.
   The assistant can place their values in its answer without seeing them; your page fills them in.
 - The answer comes first. A badge says **Certified figure** or **Draft figure**. What it checked,
@@ -64,14 +64,17 @@ Ask a question about your data. What happens:
 
   | Choice | What it means | Who may choose it |
   |---|---|---|
-  | **This result once** | The assistant gets this one result. | You, in your own chat, if your role may read rows |
-  | **For this chat** | The columns named are allowed for the rest of this chat. | The same people |
-  | **For good** | The columns are open to every AI client, in every chat, until an owner closes them on Door › Overview. A second step names the columns. | A workspace owner only |
+  | **Allow this result once** | The assistant gets this one result. | You, in your own chat, if your role may read rows |
+  | **Allow for this chat** | The columns named are allowed for the rest of this chat. | The same people |
+  | **Allow for me for 7 days** | At the level Approved columns only; the owner sets the days. The assistant may read the columns in your own chats until then. | The same people |
+  | **Open to AI clients for good** | The columns are open to every AI client, in every chat, until an owner closes them on Door › Overview. A second step names the columns. | A workspace owner only |
   | **Refuse** | The assistant gets nothing and won't ask again for these columns in this chat. | The same people as "once" |
 
   Nothing in the chat opens a classified column: no model reads one.
-- What the assistant learns (a rule, a finding, a query you accepted) shows as a card with
-  **Confirm**, **Edit** and **Remove**. All of it is on **Ontology › Learned**.
+- What the assistant learns (a rule, a finding, a query you accepted) is used at once. The answer ends
+  with one line, such as "Recorded 1 rule and 3 findings", that opens to each with **Edit** and
+  **Remove**. A card asks for a **Confirm** only for a rule that filters on values the assistant isn't
+  given. All of it is on **Ontology › Learned**.
 
 You can type while it works: the message waits in a queue. **Stop** or **Escape** stops it.
 
@@ -92,8 +95,8 @@ The first answers are drafts. What makes the next answer a certified one:
 
 ## 6. Open what is safe to open
 
-On **Door › Overview** a workspace owner can open a column, a whole table or the whole Door to the
-hosted model. **Columns that only hold labels › Measure columns** counts which closed columns hold
+On **Door › Overview** a workspace owner chooses the level (Names only, Names and counts, Approved
+columns or Open), and can open a column or a whole table to the hosted model. **Columns that only hold labels › Measure columns** counts which closed columns hold
 only a few labels (a status, a type) and suggests them; nothing opens by itself. A classified
 column can't be opened. Every change is in the audit trail.
 

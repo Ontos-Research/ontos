@@ -123,6 +123,41 @@ case "$MODE" in
   offline|registry) FILES="-f docker-compose.yml"; BUILD_FLAG="" ;;
   build) FILES="-f docker-compose.yml -f docker-compose.build.yml" ;;
 esac
+# >>> image-processors (scripts/install_one_command_smoke_test.py runs this block)
+# THE ONE PLACE that says which processors this kit's version is built for: "amd64", or "amd64 arm64" once a release
+# pushes both. The README, INSTALL-WITH-AN-AGENT.md and the kit's README say the same (the smoke compares them with this
+# line). On a machine it has no build for, a download would fail three times and blame the network, so it is said here,
+# before anything is downloaded, asked or written. An install that pins another version than the kit's goes on: that
+# version may have a build, and the download's own check (5b) reads the registry's list.
+IMAGE_PROCESSORS="amd64"
+engine_processor() { # the processor the engine's images run on: amd64, arm64, or what the machine calls it
+  local arch
+  # An ARM machine told to run the Intel images on purpose (Docker's emulation).
+  case "${DOCKER_DEFAULT_PLATFORM:-}" in linux/amd64*) echo amd64; return ;; esac
+  arch="$(${ENGINE:-docker} version --format '{{.Server.Arch}}' 2>/dev/null || true)"
+  [ -n "$arch" ] || arch="$(uname -m)"
+  case "$arch" in x86_64) echo amd64 ;; aarch64) echo arm64 ;; *) echo "$arch" ;; esac
+}
+arm_machine() { # how a person knows this machine
+  if [ "$(uname -s)" = Darwin ]; then echo "a Mac with Apple Silicon"; else echo "an ARM machine (arm64)"; fi
+}
+version_line() { sed -n 's/^ONTOS_VERSION=//p' "$1" 2>/dev/null | tail -n 1 | tr -d ' \r'; }
+if [ "$MODE" = registry ] && [ "$START" -eq 0 ] && [ -z "$TASK" ]; then
+  _wanted="${ONTOS_VERSION:-}"; _kit=""
+  if [ -f .env ]; then _wanted="$(version_line .env)"; fi
+  if [ -f .env.example ]; then _kit="$(version_line .env.example)"; fi
+  if [ -z "$_kit" ] || [ -z "$_wanted" ] || [ "$_kit" = "$_wanted" ]; then
+    case " $IMAGE_PROCESSORS " in
+      *" $(engine_processor) "*) ;;
+      *" arm64 "*) ;;  # built for both, so an unknown name is left to the download
+      *) if [ "$(engine_processor)" = arm64 ]; then
+           if [ -f .env ]; then warn "To keep the version this install runs now, set ONTOS_VERSION in .env back to it."; fi
+           die "Terazu${_kit:+ $_kit} is built for Linux on an Intel or AMD processor (x86-64) only, and this is $(arm_machine). Install it on a Linux machine with an Intel or AMD processor. Nothing was downloaded or changed."
+         fi ;;
+    esac
+  fi
+fi
+# <<< image-processors
 log "Engine: ${COMPOSE} · mode: ${MODE}$([ "${START:-0}" -eq 1 ] && echo ' · start' || { [ "$UPDATE" -eq 1 ] && echo ' · update'; })"
 
 rand() { openssl rand -hex "${1:-16}" 2>/dev/null || od -An -tx1 -N"${1:-16}" /dev/urandom | tr -d ' \n'; }
@@ -174,10 +209,36 @@ env_set() { # env_set NAME VALUE: each NAME= line in .env takes VALUE, or the li
   chmod 600 .env
 }
 
+# >>> data-volume (scripts/install_one_command_smoke_test.py runs this block)
+# The database lives in the volume <project>_pgdata, whichever folder Terazu is run from, and only the .env it was made
+# with opens it: PostgreSQL keeps the password it began with, and the secrets key reads every stored secret. So a folder
+# with no such .env (an unpacked new bundle, a second clone, a lost .env) never installs over it.
+DATA_PROJECT="${COMPOSE_PROJECT_NAME:-ontos}"
+data_volume_here() { ${ENGINE:-docker} volume inspect "${DATA_PROJECT}_pgdata" >/dev/null 2>&1; }
+installed_from() { # the folder the installed containers were started from, while there are any; else nothing
+  ${ENGINE:-docker} ps -a --filter "label=com.docker.compose.project=${DATA_PROJECT}" \
+    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | head -n 1 || true
+}
+stop_over_data() {
+  local from
+  from="$(installed_from)"
+  warn "Terazu is already installed on this machine: its data is in the volume ${DATA_PROJECT}_pgdata, and this folder has no .env that opens it. Nothing was changed."
+  if [ -n "$from" ] && [ "$from" = "$SCRIPT_DIR" ]; then
+    warn "It was installed from this folder, and its .env is gone. Put that .env back from your copy of it, then run ./install.sh --update."
+  else
+    warn "To go on with that install, copy .env from ${from:-the folder it was installed from} into this folder, with any of these you made there: tls/, siem/, google_service_account.json, claude_code_oauth_token, docker-compose.override.yml. Then run ./install.sh --update."
+  fi
+  die "To start again from nothing instead, remove the old data first: README.md, \"Removing Terazu and all its data\"."
+}
+# <<< data-volume
+
 # --- 3. Configure .env -----------------------------------------------------
 DATADEX_PORT="${DATADEX_PORT:-8080}"
 if [ "$UPDATE" -eq 1 ]; then
-  [ -f .env ] || die "--$([ "${START:-0}" -eq 1 ] && echo start || echo update) needs an existing .env — run ./install.sh first."
+  if [ ! -f .env ]; then
+    if data_volume_here; then stop_over_data; fi
+    die "--$([ "${START:-0}" -eq 1 ] && echo start || echo update) needs an existing .env, and nothing is installed here yet: run ./install.sh first."
+  fi
   set -a; . ./.env; set +a
   log "Reusing existing .env (data volume preserved)."
   # --update keeps the version .env names. A kit pulled since may name a newer one: said, with the one line to change,
@@ -192,6 +253,7 @@ elif [ -f .env ]; then
   [ -n "$TASK" ] || log ".env is kept as it is. To change a setting, edit .env and run ./install.sh --update."
   set -a; . ./.env; set +a
 else
+  if data_volume_here; then stop_over_data; fi
   log "First run — configuring .env"
   POSTGRES_PASSWORD="$(rand 16)"
   DATADEX_SECRETS_KEY="$(rand 32)"
@@ -238,11 +300,11 @@ else
     gemini)   default_model="gemini-3.8-flash" ;;
     *)        default_model="gpt-5.4-mini" ;;
   esac
-  # Claude with an Anthropic API key starts on Claude Sonnet 5.5: quicker and cheaper for a first hour. An owner
+  # Claude with an Anthropic API key starts on Claude Sonnet 5.6: quicker and cheaper for a first hour. An owner
   # chooses a stronger model for hard questions in Settings › Assistant, and saving it there is enough. Claude Code
   # without a key keeps the default it always had.
   if [ "$DATADEX_SEED_LLM_PROVIDER" = claude_code ] && [ -n "$DATADEX_SEED_LLM_API_KEY" ]; then
-    default_model="claude-sonnet-5-5"
+    default_model="claude-sonnet-5-6"
   fi
   DATADEX_SEED_LLM_MODEL="${DATADEX_SEED_LLM_MODEL:-$default_model}"
   # The Terazu assistant is part of a new install from the start, serving the workspace the install makes, and idle
@@ -310,6 +372,8 @@ _backfill="DATADEX_GATEWAY_TOKEN"; [ -n "$TASK" ] || _backfill="POSTGRES_PASSWOR
 for _v in $_backfill; do
   eval "_cur=\${$_v:-}"
   if [ -z "$_cur" ] || [ "$_cur" = "change-me" ]; then
+    # A .env copied from .env.example beside an existing database: a new password would never open it.
+    if [ "$_v" = POSTGRES_PASSWORD ] && data_volume_here; then stop_over_data; fi
     _n=16; [ "$_v" != POSTGRES_PASSWORD ] && _n=32
     _val="$(rand $_n)"; printf -v "$_v" '%s' "$_val"
     env_set "$_v" "$_val"
@@ -570,6 +634,16 @@ container_lines() { # each container on a line of its own: its name, its state, 
     printf "     %-30s %-20s %s\n", name, state, substr(since, 1, 40)
   }'
 }
+door_rule_line() { # one line while DATADEX_DOOR_RULE puts the Door's strictest rule on, read from the running control
+  # plane (what is in force, not what .env says); a value it doesn't know is the strictest too (door_guard.rule_named)
+  local rule
+  # shellcheck disable=SC2086
+  rule="$($COMPOSE $FILES exec -T control-plane printenv DATADEX_DOOR_RULE < /dev/null 2>/dev/null | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9' || true)"
+  case "$rule" in
+    ""|step2) ;;
+    *) printf "     Door rule : the strictest (DATADEX_DOOR_RULE): a query's result gives an AI client no cell\n" ;;
+  esac
+}
 status_now() { # --status: a few plain lines first, then each container on a line; --status --full: the compose tool's table
   local health version
   health="$(curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" 2>/dev/null || true)"
@@ -582,6 +656,7 @@ status_now() { # --status: a few plain lines first, then each container on a lin
     printf '     Version   : %s\n' "${version:-unknown}"
     printf '     License   : %s\n' "$(license_words "$(license_json)")"
     printf '     Assistant : %s\n' "$(assistant_words)"
+    door_rule_line
   fi
   printf '\n  Containers:\n'
   if [ "${STATUS_FULL:-0}" -eq 0 ] && container_lines; then
@@ -990,11 +1065,11 @@ if [ "$MODE" = offline ] && [ "$START" -eq 0 ]; then
 fi
 
 # --- 5b. Registry: pull images ----------------------------------------------
-# On a Mac with Apple Silicon, a version published before the images were built for it has no build to pull, and the
-# engine says only "no matching manifest". Told for certain, after a download fails, from the registry's own list of
+# On an ARM machine (a Mac with Apple Silicon, or Linux) a version built only for Intel and AMD has no build to pull, and
+# the engine says only "no matching manifest". Told for certain, after a download fails, from the registry's own list of
 # builds for the control plane's image: it is a list, and none in it is arm64. Anything else (no list, not readable,
 # or the engine isn't arm64) leaves the download's tries as they are.
-no_build_for_this_mac() {
+no_build_for_this_processor() {
   local list
   [ "$($ENGINE version --format '{{.Server.Arch}}' 2>/dev/null)" = arm64 ] || return 1
   list="$($ENGINE manifest inspect "${ONTOS_REGISTRY:-}ontos/control-plane:${ONTOS_VERSION:-local}" 2>/dev/null)" || return 1
@@ -1010,8 +1085,8 @@ if [ "$MODE" = registry ] && [ "${START:-0}" -eq 0 ]; then
   for pull_try in 1 2 3; do
     # shellcheck disable=SC2086
     if $COMPOSE $COMPOSE_QUIET $FILES pull; then pulled=1; break; fi
-    if [ "$ENGINE" = docker ] && [ "$(uname -s)" = Darwin ] && no_build_for_this_mac; then
-      die "Version ${ONTOS_VERSION:-local} has no build for a Mac with Apple Silicon. Set ONTOS_VERSION in .env to a later release, then run ./install.sh --update."
+    if [ "$ENGINE" = docker ] && no_build_for_this_processor; then
+      die "Version ${ONTOS_VERSION:-local} has no build for $(arm_machine). Install Terazu on a Linux machine with an Intel or AMD processor, or set ONTOS_VERSION in .env to a version built for this one, then run ./install.sh --update."
     fi
     if [ "$pull_try" -lt 3 ]; then
       warn "The download did not go through (try $pull_try of 3). Trying again; what already arrived is kept."

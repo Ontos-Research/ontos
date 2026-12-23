@@ -35,13 +35,11 @@ df -h . | tail -1
 
 - `uname -s` prints `Linux` and `uname -m` prints `x86_64` (an Intel or AMD machine; Linux inside Windows, WSL2,
   counts), with Docker Engine and the compose plugin: go on.
-- `uname -s` prints `Linux` and `uname -m` prints `aarch64` or `arm64`: go on. A version before the first one built
-  for arm64 has nothing to download there; the installer's download then fails, and you set a later `ONTOS_VERSION`.
-- `uname -s` prints `Darwin` and `uname -m` prints `arm64` (a Mac with Apple Silicon), with Docker Desktop running:
-  go on. It is for trying Terazu on the person's own Mac, not a server: the install answers on that Mac only, at
-  `http://localhost:8080`. The kit's folder must be under the person's home folder.
-- Anything else (a Mac with an Intel processor, or another system): stop. Tell the person Terazu runs on Linux
-  (Intel, AMD or arm64) and on a Mac with Apple Silicon.
+- `uname -m` prints `aarch64` or `arm64`, or `uname -s` prints `Darwin`: stop. This version's images are built for
+  Linux on Intel and AMD processors (x86-64) only. An ARM Linux machine and a Mac with Apple Silicon can't run them:
+  the installer stops on both before it downloads anything. A Mac with an Intel processor isn't supported either. Tell
+  the person Terazu needs a Linux machine with an Intel or AMD processor.
+- Anything else: stop, and tell the person the same.
 - `docker version` fails: Docker is not installed or not running. Say so and stop. Install Docker
   only if the person asks you to.
 - Less than 2 GB free on this disk: say so and stop.
@@ -65,7 +63,8 @@ cd terazu
 ```
 
 If a folder `terazu` with a file `.env` in it already exists, this machine has an install. Do not
-delete or overwrite it. Use "Updating an install".
+delete or overwrite it. Use "Updating an install". An install may also be in a folder of another name:
+the installer finds its data and stops before it changes anything (see "When something fails").
 
 ## Step 3. The two keys (Ask)
 
@@ -156,6 +155,8 @@ sample. Taking it away later is the person's decision: `./install.sh --sample-re
 |---|---|---|
 | `No container engine found` | Docker is missing or not running | Say so and stop |
 | `The Terazu trial ended` | The install ran 14 days without a license key | It still starts and people can sign in and read. Tell the person a license key from Ontos Research is needed and that they ask for one at https://terazu.pages.dev/contact: they save it as `terazu/license.key`, then you run "Updating an install" |
+| `is built for Linux on an Intel or AMD processor` | This machine has an ARM processor, and this version has no build for it | Nothing was downloaded or changed. Tell the person and stop |
+| `Terazu is already installed on this machine` | Its database is here, and this folder has no `.env` that opens it | Nothing was changed. The message names the folder it was installed from when it can: go to that folder and use "Updating an install". If the folder or its `.env` is gone, tell the person what the message says and stop. Never remove the data |
 | `Pull failed` | The image download did not go through, after the installer's own three tries | Run Step 4 once more. If it fails again, the machine may sit behind a proxy: tell the person, and stop |
 | `Control plane not healthy yet` | It is still starting | Wait two minutes and run Step 5. If it still fails, show the person the last lines of `./install.sh --logs control-plane` |
 | `Terazu isn't running here`, or `Health    : not answering` | It was stopped, or the machine restarted | `./install.sh --start < /dev/null` (it downloads nothing), then Step 5 |

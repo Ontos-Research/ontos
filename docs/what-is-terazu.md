@@ -18,8 +18,8 @@ changes it and who certifies it.
   A person certifies a Measure, and what a person certified is what Terazu serves.
 - **Rules and findings, recorded once.** What a person or an agent learns while working (which
   rows count, a check on a join, a query someone accepted) is kept as a note on the thing it is
-  about. The next chat and every other agent start from it. A note is a draft until a person
-  confirms it.
+  about. The next chat and every other agent start from it. A note is used at once, marked as not
+  confirmed, until a person confirms it.
 
 Terazu drafts from what the estate already declares: keys, views, stored procedures, query
 history if you allow it, and the models you import (Power BI or Analysis Services, SSIS, Cognos).
@@ -32,8 +32,9 @@ through the Door, each with a key of its own and no database password.
 
 - The client sends one SELECT at a time. The secure agent runs it inside your network, in a
   read-only transaction, and one rule decides what comes back.
-- **The Door is closed by default.** A model gets table and column names, types and counts, and
-  no values. A workspace owner can open a column, a table or the whole Door.
+- **You choose what a model gets.** At the Door's default level, Names and counts, a model gets table
+  and column names, types and counts, and no values. A workspace owner chooses among four levels
+  (Names only, Names and counts, Approved columns, Open), and can open a column or a table.
 - **No model reads a classified column**, the Door's local model included. Owners and admins
   classify tables and columns; Terazu also screens for personal data by fixed rules, never a
   model, and a flagged column counts as Restricted until a person decides.

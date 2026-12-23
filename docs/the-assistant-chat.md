@@ -2,13 +2,18 @@
 
 For a person who uses the Chat where the Terazu assistant is set up: one workspace per install, for editors, admins and
 owners (viewers and other workspaces have the classic chat). Setting it up: [The Terazu assistant](../README.md#the-terazu-assistant)
-in the README. Written 5 Dec 2026.
+in the README. Written 5 Dec 2026, brought up to date on 22 Dec 2026.
 
 ## What the assistant can and cannot see
 
 - It reaches your data only through the Door, with a key of its own. Every query it runs is on **Door › Trail**.
-- It gets table and column names, types and counts. It gets a column's values only when the column is open to it: an
-  owner opened it on **Door › Overview**, or you allowed it on a card (below).
+- At the Door's default level, **Names and counts**, it gets table and column names, types and counts. It gets a column's
+  values only when the column is open to it: an owner opened it on **Door › Overview**, or you allowed it on a card
+  (below). At **Names only** it gets no counts, and no card is offered. At **Open** it gets the values of every column
+  that isn't classified.
+- It can filter on a value it can't see by naming what it means ("web orders", "March 2026"). Terazu finds the stored
+  value on your side, gives the assistant counts only, and never a count below 10. When Terazu isn't sure which value was
+  meant, it asks you.
 - **No model ever reads a classified column** (Restricted or above, or personal data the screening found that nobody
   has decided on), the Door's local model included. Nothing in the chat can open one.
 - Where an owner turned on the local model, the assistant may ask it a question about rows it cannot see. The rows stay
@@ -27,6 +32,12 @@ in the README. Written 5 Dec 2026.
   here without seeing it." A value that can't be filled shows "(not available)" and why, or the mask, or
   **Run again for me** when the rows are no longer held (they are kept for 60 minutes, and not across a restart).
 - If you copy a filled answer and paste it back into the chat, the model gets the value as your own words.
+- **Values checked.** When the assistant totals or averages a column it can't see, a model on your side can look at a
+  small sample of the values first. The box then says what stood out, or "Values checked", or why it couldn't check. That
+  needs the Door's local model, set on **Door › Overview**.
+- **Ask about these rows**, on a box, opens a side chat with your Door's own model about the rows in it. It shows when an
+  owner turned that model on, and says which model answers. Nothing there goes to the assistant unless you press **Send a
+  note to the assistant**, and Terazu checks the note for values from the rows first.
 
 **Taking a result with you.** An opened box has three quiet buttons on its top line. **Copy** puts its rows on your
 clipboard with the column names, ready to paste into a spreadsheet. **Download** saves them as a CSV file named from
@@ -36,14 +47,29 @@ shapes and are few enough to read. All three use the rows your page already hold
 or the model. A box that holds fewer rows than the result had says so on the button ("Copy the 500 rows held"). A
 column your role may not read stays empty in a copy or a file. Each copy and download goes on the audit trail first,
 saying only how it left and how many rows, never a value or a column's name; if that record can't be written, nothing
-is copied or saved.
+is copied or saved. A line runs in time order whatever order the rows came in, as long as every date or period can be
+read one way: 2025-03-15, 2025-03, 2025-3, 3/2025, Mar 2025, 15 March 2025, Q1 2025, 2025-W05 or a year. Where that would
+be a guess (01/02/2025, Mar 25, a month's name in another language), the line keeps the result's own order. A period with
+no row leaves a gap.
+
+A number the source could not work out (0 divided by 0) reads "not a number", and one past every limit reads "infinity".
+A copy and a file hold those words, a chart leaves a gap, and neither is ever shown as 0.
+
+In a copy or a file, text that starts with =, +, - or @ gets a single quote in front, so a spreadsheet shows it and does
+not run it as a formula. A phone number written "+43 660" gets it too: take it off if you load the file into another
+system. If your spreadsheet splits a CSV file at semicolons, as many European ones do, open the file through its import and
+choose the comma, or use **Copy**: otherwise text after a semicolon can land in a cell of its own without that quote.
 
 ## Reading an answer
 
 - The answer comes first. What the assistant checked, what it could not check and the SQL are folded under
   **How I got this**.
+- An answer can hold a **chart** of a result (**Show as table** turns it into the table), a **comparison** of two systems
+  side by side, and **questions to pick from**: once the answer is finished, choose, then **Send my answers**, which sends your choices as your own
+  message.
 - A badge says where the figures come from: **Certified figure** (a Measure a person certified, with its receipt in the
-  answer) or **Draft figure** (a query the assistant wrote in this chat, which no one has certified).
+  answer), **Draft figure** (a query the assistant wrote in this chat, which no one has certified) or **Certified and
+  draft figures** (both in one answer: only the figures on the receipt are certified).
 - Each step is one line. **Show details** on a query's line opens your rows, what the model got and the query checks.
   "Ran for you only" means the Door refused the query for the model but ran it for you; opened, one sentence says what
   the Door kept from the model, and **Why** shows the Door's own words to the model.
@@ -55,9 +81,10 @@ filled in (above).
 
 | Choice | What it means | Who may choose it |
 |---|---|---|
-| **This result once** | The assistant gets this one result. | You, in your own chat, if your role may read rows (by default editors, admins and owners) |
-| **For this chat** | The columns named are open to the assistant for the rest of this chat. It ends when the chat is deleted, when you or an owner or admin stops it, and for a column the moment it is classified. Not offered for a request that reads a whole table. | The same people |
-| **For good** | The columns are open to every AI client, in every chat, until an owner closes them on Door › Overview. A second step names the columns; only **Yes, open them for good** opens them. | A workspace owner only |
+| **Allow this result once** | The assistant gets this one result. | You, in your own chat, if your role may read rows (by default editors, admins and owners) |
+| **Allow for this chat** | The columns named are open to the assistant for the rest of this chat. It ends when the chat is deleted, when you or an owner or admin stops it, and for a column the moment it is classified. Not offered for a request that reads a whole table. | The same people |
+| **Allow for me for 7 days** | Only at the level **Approved columns**, and the owner sets the number of days. The assistant may read the named columns in your own chats until then, or until you or an owner stops it (**Door › Overview › Allowed for some days**). | The same people |
+| **Open to AI clients for good** | The columns are open to every AI client, in every chat, until an owner closes them on Door › Overview. A second step names the columns; only **Yes, open them for good** opens them. | A workspace owner only |
 | **Refuse** | The assistant gets nothing and won't ask again for these columns in this chat. | The same people as "once" |
 
 - **Several requests waiting** show as one card: **The same for all** first, a choice on each line, one button. A line
@@ -89,10 +116,16 @@ filled in (above).
   the chat opens it in a panel, with **New chat**. The model's own name shows by the message box; its full name is on
   the control's tooltip.
 
+- You can ask it to **scan a connection's catalog** when tables are missing: it starts the scan if your role may manage
+  connections, and says who can otherwise.
+
 ## What it records
 
-The assistant records rules, findings and accepted queries as drafts, each a card with **Confirm**, **Edit** and
-**Remove** (**Confirm all** when one step recorded several). A rule keeps the exact condition you stated, such as a
+The assistant records the rules, findings and accepted queries it learns, and uses them at once. The answer ends with one
+line, such as "Recorded 1 rule and 3 findings", that opens to each with **Edit** and **Remove**. A card asks you to
+**Confirm** only a rule that filters on values the assistant isn't given, since Terazu applies such a rule by name once a
+person confirms it. You can also ask the assistant to remove a note: a draft it recorded in the same chat goes at once,
+any other comes to you as a card, **Withdraw it** or **Keep it**. A rule keeps the exact condition you stated, such as a
 code or a date. When the assistant built the condition from data it read in this chat because you asked for the rule,
 the card says so: check it before you confirm. When it changes its own unconfirmed draft in the same chat, the draft is
 edited. Any other change is a challenge with the condition it proposes; **Replace the rule** or **Both hold** confirms
