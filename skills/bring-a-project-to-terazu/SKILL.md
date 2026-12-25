@@ -116,9 +116,8 @@ What the Door withholds stays withheld:
   other closed column it is refused. List a refused or kept check as not checked, with its reason.
 - If `door.ask_local` is in your tools, you may ask it once in its fixed form (yes_no, number or a label) before you
   give up on a value check. Off, refused or `no_answer`: list it as not checked.
-- When a check needs a value you cannot see, say so in the report: the person can ask Terazu's own assistant in the
-  console, which asks them on a card to see that one result, or a workspace owner can open that one column on Door ›
-  Overview. Pass on a refusal's `open_hint`. Never ask for the whole Door to be opened.
+- When a check needs a value you cannot see, give the person the reply's `result_link` in the report: signed in to
+  Terazu, they see that result. To read it yourself, a workspace owner opens that one column on Door › Overview. Pass on a refusal's `open_hint`. Never ask for the whole Door to be opened.
 - `failed` (`statement_error`) means the source rejected your SQL: read its words, correct it once, else list it.
 
 ## 5. Record as drafts
@@ -170,7 +169,7 @@ Then, in a few lines, what a person does now in Terazu's console:
   reads them as not confirmed.
 - **Estate › Connections › Import model, packages or reports…**: a Power BI or SSAS model, SSIS packages, or a Cognos
   model and its reports. The Door takes no files.
-- **Ontology › Objects › More views › Words**, "in a dictionary…": a dbt `schema.yml` or a data dictionary CSV, for the
+- **Ontology › Objects › More views › Import a data dictionary…**: a dbt `schema.yml` or a data dictionary CSV, for the
   project's column descriptions.
 - **Ontology › Objects**: make and certify the Objects for the matched tables. The Door can't create an Object, a Link
   or a Measure; Terazu's own assistant in the console can propose them on cards, and a Measure from a query once the

@@ -1,8 +1,8 @@
 # The Terazu assistant's chat
 
 For a person who uses the Chat where the Terazu assistant is set up: one workspace per install, for editors, admins and
-owners (viewers and other workspaces have the classic chat). Setting it up: [The Terazu assistant](../README.md#the-terazu-assistant)
-in the README. Written 5 Dec 2026, brought up to date on 22 Dec 2026.
+owners (for a viewer, and in any other workspace, the Chat says why it isn't open there). Setting it up: [The Terazu assistant](../README.md#the-terazu-assistant)
+in the README. Written 5 Dec 2026, brought up to date on 25 Dec 2026.
 
 ## What the assistant can and cannot see
 

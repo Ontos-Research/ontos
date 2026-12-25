@@ -108,8 +108,8 @@ The bridge refuses every redirect, so the key is never sent to another address.
 
 For a managed setup, `claude-code/` in this repository holds an example `managed-mcp.json` and `managed-settings.json`.
 Put your Terazu's address in the first, and the bridge at the path it names. It names no key file: each developer runs
-the first box, and the bridge finds the key that box wrote. Install the bridge of version 0.1.78 or
-later: an earlier one doesn't look there.
+the first box, and the bridge finds the key that box wrote. Install the bridge of version 0.2.0 or
+later: one before 0.1.78 doesn't look there, and one before 0.2.0 passes on a link without its address.
 
 With a second key on the machine the bridge refuses every call and names both by their first characters, since the key
 decides the workspace. To say which one to use, the developer runs this line, with that key's first characters (the ones
@@ -145,6 +145,12 @@ plane; whoever holds it can act as any person.
 
 Each tool's description says what it allows, so the client reads the rule before it asks. A
 refusal says why and what is allowed.
+
+**The person always gets the figures.** When a `door.query` or `door.compare` reply keeps values from the client, or is
+refused because of protected values, it carries `result_link`. Open it signed in and Terazu runs the query then, under your
+own role: the result, its SQL and what was checked, with a warning when a total adds values that don't belong together
+(cents beside whole amounts), where the local model is on. It opens for 7 days, for people whose role reads data; the
+client's key can't open it, and the result is never kept.
 
 ## Check by hand
 

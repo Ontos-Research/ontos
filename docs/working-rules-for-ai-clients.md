@@ -31,12 +31,11 @@ You reach the company's data only through Terazu's Door (MCP); your client may p
   counts only, none below 10.
 
 ### Where the person sees values
-- Not in your terminal: whatever you print, your model has read. Terazu keeps no values of your results for the person.
-- (wider key) When a reply gives a link (`receipt_link` from `ontology.answer`, the link from `build.run`), pass it on
-  as given. Never write a link yourself.
-- Otherwise tell the person they can ask Terazu's own assistant in the console, if set up (it shows rows to
-  the person, not its model), or have an owner open the column on Door › Overview (then you see it too).
-  Pass on an `open_hint`.
+- Not in your terminal: whatever you print, your model has read.
+- When a `door.query` or `door.compare` reply gives `result_link`, give the person that link as it is: signed in to
+  Terazu, they see the result. Never say you can't give them the figure. Never write a link yourself.
+- (wider key) Pass on `receipt_link` from `ontology.answer` and the link from `build.run` the same way.
+- To read a column's values yourself, an owner opens it on Door › Overview. Pass on an `open_hint`.
 
 ### Start from what is known
 - Call `brief.read` first, and with `thing` before you work on one.
@@ -103,4 +102,3 @@ These exist only in the Terazu assistant's chat in the console; an outside clien
   client asks with `door.ask_person` only where an owner lets its key ask (`ai-access.md`, Asking a person).
 - Proposing Measures, Objects and Links on cards a person approves in the chat.
 - Reading the report, model and job definitions a workspace imported. No key an outside client holds reads them.
-- Query-check counts the Door keeps from its model, shown to the person instead.

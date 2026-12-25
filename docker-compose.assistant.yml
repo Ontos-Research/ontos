@@ -8,8 +8,7 @@
 # model that workspace chose in Settings › Assistant, with its API key or endpoint (never a subscription login): Claude
 # itself, any other provider through the control plane (/api/v1/assistant/model, the provider's key staying there), and
 # holds one AI-client key the install makes for it. It publishes no port. Without a model it can call, it waits and
-# says why once in its log; saving a usable model starts it, and a change restarts it, by itself. The classic chat is
-# unchanged.
+# says why once in its log; saving a usable model starts it, and a change restarts it, by itself.
 
 services:
   control-plane:

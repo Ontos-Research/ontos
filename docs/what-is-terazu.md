@@ -40,7 +40,7 @@ through the Door, each with a key of its own and no database password.
   model, and a flagged column counts as Restricted until a person decides.
 - **A person can see what the model cannot.** In the assistant's chat, the rows the Door kept
   from the model are shown to the person alone, and the assistant can place their values in its
-  answer without seeing them.
+  answer without seeing them. Another AI client gives its person a link that opens the result, signed in.
 - **Every Door call is on the Trail**, with the key that made it, what was asked and why it was
   answered, withheld or refused. No cell value is kept there.
 
@@ -49,14 +49,14 @@ through the Door, each with a key of its own and no database password.
 Two parts, both on your infrastructure. The **control plane** (the API and the console, with its
 own PostgreSQL) holds what Terazu knows about your data: the catalog, the Objects and Measures,
 the notes, the certifications and the audit trail. The **secure agent** runs next to your sources
-(Oracle, SQL Server, PostgreSQL, BigQuery and others), connects out to the control plane, and runs
+(BigQuery, PostgreSQL, Oracle and SQL Server 2022), connects out to the control plane, and runs
 every read where the data lives. The license is checked offline. Terazu sends no telemetry and
 makes no update check; it calls a model only where you set one up.
 
 ## What it is not
 
-- **Not an ETL platform.** A data-movement runtime is in the product, hidden in the default app
-  mode (Essentials). It is supporting infrastructure, not the product.
+- **Not an ETL platform.** It reads your pipelines to follow a figure back; it doesn't run or change
+  them.
 - **Not a tool for business users.** It is built for the data team.
 - **Not an autonomous modeller.** Terazu proposes; people certify.
 

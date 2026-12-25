@@ -20,6 +20,7 @@ above is read by no model. Every call is on the Door's Trail.
 
 - [`docs/what-is-terazu.md`](docs/what-is-terazu.md): the product in one page
 - [`docs/using-terazu.md`](docs/using-terazu.md): what to do first, step by step
+- [`docs/connect-a-source.md`](docs/connect-a-source.md): a read-only login for each supported database
 - [`docs/the-sample-company.md`](docs/the-sample-company.md): Meridian Retail, a made-up company
   to try Terazu on, and five first questions
 - [`docs/the-assistant-chat.md`](docs/the-assistant-chat.md): what a person meets in the
@@ -36,7 +37,7 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 ## What to have
 
 - **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86-64).
-  Version 0.1.78's images are built for Linux on Intel and AMD processors only: on an ARM Linux machine or
+  Version 0.2.0's images are built for Linux on Intel and AMD processors only: on an ARM Linux machine or
   a Mac with Apple Silicon the installer says so and stops before it downloads anything.
   A starting size, not yet measured on a client: 4 vCPU, 8 GB of memory, 50 GB of disk.
 - **`git` and `curl`** on that machine. Only `./install.sh --rotate-key` also needs `python3`.
@@ -57,8 +58,8 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 needed:
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.1.78
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.1.78
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.2.0
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.2.0
 ```
 
 **2. Get the kit:**
@@ -152,7 +153,7 @@ provider) and SCIM provisioning are set up in **Settings › Access**.
 
 ## On a Mac
 
-**Not with version 0.1.78:** its images are built for Linux on Intel and AMD processors, so `./install.sh`
+**Not with version 0.2.0:** its images are built for Linux on Intel and AMD processors, so `./install.sh`
 stops on a Mac with Apple Silicon and says so. Use a Linux machine with an Intel or AMD processor. The rest
 of this section is for a version whose images are built for arm64 too.
 
@@ -208,7 +209,7 @@ The license is checked offline, at start and while running. Nothing is sent anyw
 | State | What happens |
 |---|---|
 | trial (no key, the first 14 days) | full operation |
-| trial ended (no key, after the 14 days) | Terazu starts, people sign in and read; the assistant's and the classic chat's turns, every AI client's call through the Door, and runs are refused with one sentence that names the day the trial ended |
+| trial ended (no key, after the 14 days) | Terazu starts, people sign in and read; the assistant's turns, every AI client's call through the Door, and runs are refused with one sentence that names the day the trial ended |
 | valid key | full operation |
 | expired 14 days or less | runs, and warns you to renew |
 | expired more than 14 days | runs read-only: existing data reads, new runs are blocked |
@@ -249,8 +250,8 @@ what it learns as notes, which are used at once and which a person can confirm, 
 What a person meets in it: [`docs/the-assistant-chat.md`](docs/the-assistant-chat.md).
 
 A fresh install includes it. It serves one workspace per install, the one the install made
-(`default`), for its editors, admins and owners. Viewers, and every other workspace, have the
-classic chat.
+(`default`), for its editors, admins and owners. For a viewer, and in every other workspace, the Chat says
+why it isn't open there.
 
 ### Its model
 
@@ -272,8 +273,8 @@ assistant off and the Chat says why. The assistant works only by calling tools, 
 can't call tools is named in the Chat as the reason. How well it answers hard questions depends on
 the model you choose.
 
-Claude it calls itself. For every other provider its calls go through the control plane, as the
-classic chat's do, and the provider's key never leaves the control plane. Those calls count
+Claude it calls itself. For every other provider its calls go through the control plane, and the
+provider's key never leaves it. Those calls count
 against the workspace's daily allowance (**Settings › Usage**).
 
 `ONTOS_ASSISTANT_MODELS` in `.env` is optional: more models the chat offers, the first the
@@ -326,9 +327,10 @@ and the agent never opens them.
 ## Connecting your data
 
 The bundled agent reaches sources on the same network as this machine. Add a connection in
-**Estate › Connections**, test it, then **Discover** it. The agent image carries the drivers for
-Oracle (with Oracle Instant Client, for older password verifiers), SQL Server (ODBC Driver 18),
-PostgreSQL and BigQuery.
+**Estate › Connections**, test it, then **Discover** it. Supported sources: BigQuery, PostgreSQL
+(12 and newer), Oracle (19c and newer) and SQL Server (2022; 2017 and 2019 untried). The agent image
+carries their drivers. The statements that make a read-only login on each:
+[`docs/connect-a-source.md`](docs/connect-a-source.md).
 
 For a source on another network segment, register another agent in **Settings › Agents** (its
 token is shown once) and run it there, pointed at this control plane:
@@ -447,6 +449,11 @@ and says that Terazu is already installed on this machine: only the `.env` it wa
 its database. Copy that `.env` into the new folder, with `tls/`, `siem/`, `google_service_account.json`,
 `claude_code_oauth_token` and `docker-compose.override.yml` where you made any, then run
 `./install.sh --update` there.
+
+Updating to 0.2.0: the classic chat, pipelines, monitors and the app modes are gone, and what they stored stays in the
+database. Discover each connection again to get the whole text of long views and procedures, which earlier versions cut.
+Download the bridge again for each AI client (**Door › Agents and keys**), so the links it passes on open as they are. An
+older bridge keeps working.
 
 The Door's settings in `.env` (their names start with `DATADEX_DOOR_`) take effect from 0.1.78 on.
 Before, nothing read them: check any you had put there.

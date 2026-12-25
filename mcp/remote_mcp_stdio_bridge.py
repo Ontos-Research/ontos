@@ -265,6 +265,29 @@ def _without_key(text: str, key: str) -> str:
     return text.replace(key, "[the key]") if key and len(key) >= 8 else text
 
 
+# The fields of a tool's reply that hold a link for the person.
+LINK_FIELDS = ("result_link", "receipt_link", "link")
+
+
+def _whole_links(reply: Any, url: str) -> Any:
+    """A link Terazu gives without its own address (its server isn't told one), with the address this bridge calls put in
+    front, so the person can open it as it is."""
+    result = reply.get("result") if isinstance(reply, dict) else None
+    body = result.get("structuredContent") if isinstance(result, dict) else None
+    if not isinstance(body, dict):
+        return reply
+    parsed = urlparse(url)
+    base = f"{parsed.scheme}://{parsed.netloc.rpartition('@')[2]}{parsed.path.partition('/api/')[0].rstrip('/')}"
+    for field in LINK_FIELDS:
+        link = body.get(field)
+        if isinstance(link, str) and link.startswith("/operator?"):
+            body[field] = base + link
+            for part in result.get("content") or []:
+                if isinstance(part, dict) and isinstance(part.get("text"), str):
+                    part["text"] = part["text"].replace(json.dumps(link), json.dumps(base + link))
+    return reply
+
+
 def call_remote_mcp(message: Dict[str, Any]) -> Dict[str, Any]:
     try:
         api_key, key_file = remote_mcp_key()
@@ -289,7 +312,7 @@ def call_remote_mcp(message: Dict[str, Any]) -> Dict[str, Any]:
         # Long enough for a build run's wrappers at their longest (600 s each, ADR 0097) and the agent's
         # margin; DATADEX_REMOTE_MCP_TIMEOUT changes it.
         with _opener(remote_mcp_url()).open(req, timeout=float(os.environ.get("DATADEX_REMOTE_MCP_TIMEOUT") or 900)) as response:
-            return json.loads(response.read().decode("utf-8"))
+            return _whole_links(json.loads(response.read().decode("utf-8")), remote_mcp_url())
     except error.HTTPError as exc:
         if exc.code == 407:
             return error_response(message.get("id"), -32000, _proxy_refused(remote_mcp_url()))

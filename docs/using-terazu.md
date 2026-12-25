@@ -21,7 +21,8 @@ Invite people in **Settings › Access › Invite**.
 1. **Check the agent.** The install enrolled its bundled agent. **Settings › Agents** lists it; it
    is live when it was seen in the last minute.
 2. **Add the connection.** In **Estate › Connections › New connection**, pick the type, fill in the
-   fields and the **Agent** that reaches the source. Use a read-only login. **Test** (beside
+   fields and the **Agent** that reaches the source. Use a read-only login ([the statements that make
+   one](connect-a-source.md)). **Test** (beside
    **Create connection**) tries the details before you save; a saved connection is tested again
    from its row's menu (**⋯**).
 3. **Discover it.** The Door reads only tables Terazu has catalogued, so a connection that was

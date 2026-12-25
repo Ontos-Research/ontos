@@ -7,10 +7,8 @@ name: ontos
 
 services:
   postgres:
-    # pgvector/pgvector:pg16 == the official postgres:16 image + the pgvector extension
-    # (Company Brain M2.4 / DAT-62). Drop-in: same PG16, the control plane runs
-    # `CREATE EXTENSION IF NOT EXISTS vector` on boot and degrades to brute-force cosine
-    # if a deployment pins plain postgres:16.
+    # The official postgres:16 image plus the pgvector extension. Terazu doesn't use the extension; an install
+    # updated from 0.1.78 or earlier has a column of its type, so its database needs an image that carries it.
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: datadex
@@ -57,9 +55,6 @@ services:
       DATADEX_ANTHROPIC_URL: ${DATADEX_ANTHROPIC_URL:-https://api.anthropic.com/v1/messages}
       # 1 turns off the Claude Code readiness check at start.
       DATADEX_DISABLE_CLAUDE_WARMUP: ${DATADEX_DISABLE_CLAUDE_WARMUP:-}
-      # OpenLineage events: sent only when set.
-      DATADEX_OPENLINEAGE_URL: ${DATADEX_OPENLINEAGE_URL:-}
-      DATADEX_OPENLINEAGE_EXTRA_URLS: ${DATADEX_OPENLINEAGE_EXTRA_URLS:-}
       # First-boot LLM settings for the seeded workspace (written once; the UI
       # owns it thereafter).
       DATADEX_SEED_LLM_PROVIDER: ${DATADEX_SEED_LLM_PROVIDER:-}
@@ -106,15 +101,11 @@ services:
       DATADEX_COOKIE_SECURE: ${DATADEX_COOKIE_SECURE:-}
       DATADEX_ALLOWED_ORIGINS: ${DATADEX_ALLOWED_ORIGINS:-}
       DATADEX_ACCESS_CODES: ${DATADEX_ACCESS_CODES:-}
-      # A model and embeddings inside the network (docs/distribution-and-licensing.md, on-prem):
+      # A model inside the network (docs/distribution-and-licensing.md, on-prem):
       # the defaults are the control plane's own, since a blank would replace them.
       DATADEX_LLM_PROVIDER: ${DATADEX_LLM_PROVIDER:-}
       DATADEX_CUSTOM_LLM_URL: ${DATADEX_CUSTOM_LLM_URL:-}
       DATADEX_OLLAMA_URL: ${DATADEX_OLLAMA_URL:-http://127.0.0.1:11434/v1/chat/completions}
-      DATADEX_EMBEDDING_PROVIDER: ${DATADEX_EMBEDDING_PROVIDER:-}
-      DATADEX_EMBEDDING_URL: ${DATADEX_EMBEDDING_URL:-}
-      DATADEX_EMBEDDING_MODEL: ${DATADEX_EMBEDDING_MODEL:-text-embedding-3-small}
-      DATADEX_EMBEDDING_DIM: ${DATADEX_EMBEDDING_DIM:-1536}
       # The only model providers and hosts any workspace may use (ROADMAP ruling 61 item 5; blank: any).
       DATADEX_MODEL_PROVIDERS: ${DATADEX_MODEL_PROVIDERS:-}
       DATADEX_MODEL_HOSTS: ${DATADEX_MODEL_HOSTS:-}
@@ -127,7 +118,6 @@ services:
       DATADEX_DOOR_RULE: ${DATADEX_DOOR_RULE:-}
       DATADEX_DOOR_READS_PER_KEY_PER_DAY: ${DATADEX_DOOR_READS_PER_KEY_PER_DAY:-}
       DATADEX_DOOR_BYTES_PER_KEY_PER_DAY: ${DATADEX_DOOR_BYTES_PER_KEY_PER_DAY:-}
-      DATADEX_DOOR_VALUE_ANSWERS_PER_KEY_PER_DAY: ${DATADEX_DOOR_VALUE_ANSWERS_PER_KEY_PER_DAY:-}
       DATADEX_DOOR_CHECKS_MAX: ${DATADEX_DOOR_CHECKS_MAX:-}
       DATADEX_DOOR_STANDIN_DAYS: ${DATADEX_DOOR_STANDIN_DAYS:-}
       DATADEX_DOOR_LABELS_MAX_VALUES: ${DATADEX_DOOR_LABELS_MAX_VALUES:-}
@@ -176,9 +166,8 @@ services:
     image: ${ONTOS_REGISTRY:-}ontos/secure-agent:${ONTOS_VERSION:-local}
     environment:
       DATADEX_API_URL: http://control-plane:8080
-      DATADEX_AGENT_MAX_RUNS: ${DATADEX_AGENT_MAX_RUNS:-4}
       # Corporate proxy (optional) — the SAME egress config as the control plane, because
-      # source/destination connectors that reach the public internet run HERE, not in the
+      # source connectors that reach the public internet run HERE, not in the
       # control plane. The cloud connectors (e.g. BigQuery via google-cloud-bigquery) use
       # `requests`, which honors these too. NO_PROXY keeps agent<->control-plane + postgres
       # traffic OFF the proxy. If the proxy does TLS interception, set ONTOS_CA_BUNDLE
