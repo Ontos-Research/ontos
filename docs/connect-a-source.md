@@ -104,7 +104,22 @@ Supported. The service account needs:
 
 - **BigQuery Job User** (`roles/bigquery.jobUser`) on the project.
 - **BigQuery Data Viewer** (`roles/bigquery.dataViewer`) on each dataset Terazu reads.
-- For past queries, **BigQuery Resource Viewer** (`roles/bigquery.resourceViewer`) on the project.
+- For past queries, **BigQuery Resource Viewer** (`roles/bigquery.resourceViewer`) on the project. With them Terazu reads the
+  project's load and copy jobs and its failed jobs of the last 45 days, so it can say what fills a table, why a run failed and
+  whether it can run again. Of an error message it keeps the kind of error, its numbers and table names, never the text.
+
+## Informatica Cloud
+
+Not a database: Terazu reads its mappings, taskflows, runs and logs, never rows. Make a user of its own in Informatica (**Administrator › Users**, a native
+user), with a role that only views:
+
+- **Data Integration:** view mappings, mapping tasks, the other tasks and taskflows.
+- **Administrator:** view connections, connectors, schedules, secure agents and their groups, projects and folders.
+- **Monitor:** view job results and logs.
+- **Asset export.** Terazu reads a mapping's steps from an export, which changes nothing. Without it, it reads everything else and says so.
+
+Tried with exactly these on an Informatica trial of December 2026. The connection asks for the login address of your region, the user and its password.
+Terazu changes nothing in Informatica and starts nothing.
 
 ## Signing in
 

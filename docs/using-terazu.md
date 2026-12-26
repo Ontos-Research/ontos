@@ -77,6 +77,15 @@ Ask a question about your data. What happens:
   **Remove**. A card asks for a **Confirm** only for a rule that filters on values the assistant isn't
   given. All of it is on **Ontology › Learned**.
 
+Two questions it has a tool of its own for:
+
+- **"The report says one number and the finance pack another. Why?"** It reads the code behind both, rebuilds one from the
+  source tables and changes one rule at a time until it is the other. You see what each cause is worth; its model
+  gets no amount. Both numbers must be in a table or a view, with their code imported. Use Claude Sonnet or a larger
+  model for this one: a small model tends to stop at likely causes.
+- **"Why did this load fail, and can I run it again?"** For BigQuery and Informatica Cloud: the cause, the rows that
+  stayed, and safe, not safe or can't tell, with why.
+
 You can type while it works: the message waits in a queue. **Stop** or **Escape** stops it.
 
 What a person meets in the chat, in full: [`the-assistant-chat.md`](the-assistant-chat.md).

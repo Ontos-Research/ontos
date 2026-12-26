@@ -12,7 +12,7 @@ per system, and what waits on you (**Needs you**). With nothing connected it ope
 
 - **Connections.** One per source, each assigned to a secure agent. Supported databases: BigQuery,
   PostgreSQL, Oracle and SQL Server 2022 ([a read-only login for each](connect-a-source.md)). Apache Airflow
-  and Informatica Cloud (IDMC) are read for lineage. Each database has
+  and Informatica Cloud (IDMC) are read for lineage, Informatica's mappings step by step. Each database has
   **Test**, **Discover**, **Query history** (off until an owner or admin turns it on) and
   **AI client SQL** (off until a person who manages connections turns it on).
 - **Import model, packages or reports.** Power BI or Analysis Services tabular models, SSIS
@@ -55,7 +55,8 @@ Where the Terazu assistant is set up (one workspace per install), the Chat is th
 editors, admins and owners: see [`the-assistant-chat.md`](the-assistant-chat.md). For a viewer, and in every
 other workspace, the Chat says why it isn't open there. Ask it what reads a table or a column, or what a
 change to it breaks: it follows views, stored code, ETL steps, models and reports, and says where Terazu's
-record stops.
+record stops. Ask it why two numbers don't match: it proves each cause and shows you what it is worth. Ask why
+a BigQuery or Informatica load failed: it gives the cause and whether running it again is safe, not safe, or can't be told.
 
 ## Settings
 
