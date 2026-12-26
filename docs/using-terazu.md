@@ -84,7 +84,8 @@ Two questions it has a tool of its own for:
   gets no amount. Both numbers must be in a table or a view, with their code imported. Use Claude Sonnet or a larger
   model for this one: a small model tends to stop at likely causes.
 - **"Why did this load fail, and can I run it again?"** For BigQuery and Informatica Cloud: the cause, the rows that
-  stayed, and safe, not safe or can't tell, with why.
+  stayed, and safe, not safe or can't tell, with why. For Informatica, "safe" is given for loads into BigQuery, SQL
+  Server, Oracle and ODBC databases; other connectors mostly read can't tell.
 
 You can type while it works: the message waits in a queue. **Stop** or **Escape** stops it.
 
