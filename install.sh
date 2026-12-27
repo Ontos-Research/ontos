@@ -245,7 +245,9 @@ if [ "$UPDATE" -eq 1 ]; then
   # never changed here (an install moves to another version only when its operator says so). --start downloads nothing.
   _kit_version=""
   [ -f .env.example ] && [ "${START:-0}" -eq 0 ] && _kit_version="$(sed -n 's/^ONTOS_VERSION=//p' .env.example 2>/dev/null | head -n 1 || true)"
-  if [ -n "$_kit_version" ] && [ -n "${ONTOS_VERSION:-}" ] && [ "$_kit_version" != "$ONTOS_VERSION" ]; then
+  if [ "${ONTOS_VERSION:-}" = latest ]; then  # no pin: each update takes the newest release
+    log "Your .env follows the newest release (ONTOS_VERSION=latest)."
+  elif [ -n "$_kit_version" ] && [ -n "${ONTOS_VERSION:-}" ] && [ "$_kit_version" != "$ONTOS_VERSION" ]; then
     warn "This kit names version $_kit_version and this install's .env pins $ONTOS_VERSION: the update keeps $ONTOS_VERSION. To move to $_kit_version, set ONTOS_VERSION=$_kit_version in .env and run ./install.sh --update again."
   fi
 elif [ -f .env ]; then

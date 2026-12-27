@@ -128,5 +128,6 @@ person confirms it. You can also ask the assistant to remove a note: a draft it 
 any other comes to you as a card, **Withdraw it** or **Keep it**. A rule keeps the exact condition you stated, such as a
 code or a date. When the assistant built the condition from data it read in this chat because you asked for the rule,
 the card says so: check it before you confirm. When it changes its own unconfirmed draft in the same chat, the draft is
-edited. Any other change is a challenge with the condition it proposes; **Replace the rule** or **Both hold** confirms
-it.
+edited. Any other change is a challenge with the condition it proposes; **Use the new one** or **Both are right** confirms
+it. A disagreement raised elsewhere shows no card in your chat: the line under the answer says it is open, and you decide it on
+**Ontology › Learned**.

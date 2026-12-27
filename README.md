@@ -37,7 +37,7 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 ## What to have
 
 - **A Linux machine with Docker and its compose plugin**, on an Intel or AMD processor (x86-64).
-  Version 0.3.0's images are built for Linux on Intel and AMD processors only: on an ARM Linux machine or
+  Version 0.3.1's images are built for Linux on Intel and AMD processors only: on an ARM Linux machine or
   a Mac with Apple Silicon the installer says so and stops before it downloads anything.
   A starting size, not yet measured on a client: 4 vCPU, 8 GB of memory, 50 GB of disk.
 - **`git` and `curl`** on that machine. Only `./install.sh --rotate-key` also needs `python3`.
@@ -58,8 +58,8 @@ Looking at this repository with an AI assistant? Point it at [`AGENTS.md`](AGENT
 needed:
 
 ```bash
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.3.0
-cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.3.0
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/control-plane:0.3.1
+cosign verify --key cosign.pub ghcr.io/ontos-research/ontos/secure-agent:0.3.1
 ```
 
 **2. Get the kit:**
@@ -153,7 +153,7 @@ provider) and SCIM provisioning are set up in **Settings › Access**.
 
 ## On a Mac
 
-**Not with version 0.3.0:** its images are built for Linux on Intel and AMD processors, so `./install.sh`
+**Not with version 0.3.1:** its images are built for Linux on Intel and AMD processors, so `./install.sh`
 stops on a Mac with Apple Silicon and says so. Use a Linux machine with an Intel or AMD processor. The rest
 of this section is for a version whose images are built for arm64 too.
 
@@ -449,6 +449,9 @@ and says that Terazu is already installed on this machine: only the `.env` it wa
 its database. Copy that `.env` into the new folder, with `tls/`, `siem/`, `google_service_account.json`,
 `claude_code_oauth_token` and `docker-compose.override.yml` where you made any, then run
 `./install.sh --update` there.
+
+Updating to 0.3.1: the Objects page opens in seconds after a start or an update, also where Terazu knows thousands of procedures.
+The first time after this update it still reads your code once more, and shows what it has meanwhile.
 
 Updating to 0.3.0: the assistant can say why two numbers don't match, why a BigQuery or Informatica load failed and whether to run it again, and
 what an Informatica mapping does. If you read Informatica Cloud, discover that connection again after the update.
