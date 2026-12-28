@@ -115,7 +115,8 @@ curl -fsS http://127.0.0.1:8080/health
 ./install.sh --status
 ```
 
-The first command must print a line of JSON that contains `"build"`. The second must print the
+The first command must print a line of JSON that contains `"build"`. If `DATADEX_BIND` in `.env` names one address of
+this machine, Terazu answers only there: use it in place of `127.0.0.1`. The second must print the
 line `Health    : healthy`, then the containers running.
 
 ## Step 6. Hand over (the person does this)

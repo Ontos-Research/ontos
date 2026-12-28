@@ -449,7 +449,7 @@ if [ -f tls/tls.crt ] || [ -f tls/tls.key ]; then
   fi
   export DATADEX_BIND
   HTTPS_ON=1
-  log "HTTPS on — the proxy serves ./tls/tls.crt on port ${DATADEX_HTTPS_PORT:-443}; plain HTTP answers on ${DATADEX_BIND} only."
+  log "HTTPS on — the proxy serves ./tls/tls.crt on port ${DATADEX_HTTPS_PORT:-443}; plain HTTP answers on $(case "$DATADEX_BIND" in 0.0.0.0|::|"[::]") echo "every address of this host, as DATADEX_BIND says" ;; *) echo "$DATADEX_BIND only" ;; esac)."
 fi
 
 # --- 3e. Operator override (docker-compose.override.yml) --------------------
@@ -533,23 +533,42 @@ is_later_release() { # is_later_release A B: both are release versions and A is 
   printf '%s' "$1" | grep -Eq '^v?[0-9]+(\.[0-9]+)*$' && printf '%s' "$2" | grep -Eq '^v?[0-9]+(\.[0-9]+)*$' || return 1
   [ "${1#v}" != "${2#v}" ] && [ "$(printf '%s\n%s\n' "${1#v}" "${2#v}" | sort -V | tail -n 1)" = "${1#v}" ]
 }
-wait_healthy() {
-  local url="http://127.0.0.1:${DATADEX_PORT:-8080}/health"
-  for _ in $(seq 1 60); do
-    if curl -sf -m 3 --noproxy '127.0.0.1,localhost' "$url" >/dev/null 2>&1; then return 0; fi
-    sleep 3
-  done
-  return 1
-}
 # >>> console-status (scripts/install_one_command_smoke_test.py runs this block)
 # The console's address as a browser reaches it: DATADEX_PUBLIC_URL; else the HTTPS address while HTTPS is on (plain
 # HTTP then answers on this host only); else http://localhost:<port> when plain HTTP answers on this host only
 # (DATADEX_BIND a loopback address, where this host's own name may not reach it: the first-hour walk, 6 Dec 2026);
-# else this host's own name and plain HTTP port. The setup link starts with it, and the control plane's setup-link
+# else the one address it is published on (DATADEX_BIND any other); else this host's own name and plain HTTP port. The setup link starts with it, and the control plane's setup-link
 # command, told the port and the bind by the compose file, makes the same localhost link by itself.
 # On a Mac (Docker Desktop: Terazu on the person's own laptop) "this host's own name" is localhost: the Mac's own name
 # (a .local name, a DHCP one, a managed laptop's corporate one) may not open even in the Mac's own browser, and
 # localhost always does there. An address the person set (DATADEX_PUBLIC_URL, ONTOS_HTTPS_HOST) is used as on Linux.
+# >>> own-address (scripts/sample_company_smoke_test.py runs this block alone)
+# Plain HTTP's address as this host itself reaches it. Docker publishes it on DATADEX_BIND alone, so 127.0.0.1 answers
+# only where that is every address or 127.0.0.1 itself (28 Dec 2026: an install on one network address was asked at
+# 127.0.0.1, waited three minutes and printed no setup link). An IPv6 address goes in brackets.
+every_address() { case "${DATADEX_BIND:-}" in ""|0.0.0.0|::|"[::]") return 0 ;; esac; return 1; }
+here_host() {
+  local at="${DATADEX_BIND:-}"
+  at="${at#"["}"; at="${at%"]"}"
+  case "$at" in
+    ""|0.0.0.0|localhost) echo 127.0.0.1 ;;
+    ::)  echo "[::1]" ;;
+    *:*) echo "[$at]" ;;
+    *)   echo "$at" ;;
+  esac
+}
+here_url() { echo "http://$(here_host):${DATADEX_PORT:-8080}"; }
+ask_here() { # ask_here SECONDS PATH: what the control plane answers there, never through a proxy
+  curl -gsf -m "$1" --noproxy '*' "$(here_url)$2"
+}
+wait_healthy() {
+  for _ in $(seq 1 60); do
+    if ask_here 3 /health >/dev/null 2>&1; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+# <<< own-address
 this_host() {
   if [ "$(uname -s)" = Darwin ]; then echo localhost; else hostname -f 2>/dev/null || hostname; fi
 }
@@ -560,16 +579,16 @@ setup_link_base() {
     local port="${DATADEX_HTTPS_PORT:-443}"
     echo "https://${ONTOS_HTTPS_HOST:-$(this_host)}$([ "$port" = 443 ] || echo ":$port")"
   else
-    case "${DATADEX_BIND:-}" in
-      127.*|localhost|::1|"[::1]") echo "http://localhost:${DATADEX_PORT:-8080}" ;;
-      *) echo "http://$(this_host):${DATADEX_PORT:-8080}" ;;
-    esac
+    local at
+    if every_address; then at="$(this_host)"; else at="$(here_host)"; fi
+    case "$at" in 127.0.0.1|"[::1]") at=localhost ;; esac
+    echo "http://$at:${DATADEX_PORT:-8080}"
   fi
 }
 link_assumed() { # the address above is this host's own name (hostname -f), which a browser may not know
   [ -z "${DATADEX_PUBLIC_URL:-}" ] || return 1
   if [ "${HTTPS_ON:-0}" -eq 1 ]; then [ -z "${ONTOS_HTTPS_HOST:-}" ]; return; fi
-  case "${DATADEX_BIND:-}" in 127.*|localhost|::1|"[::1]") return 1 ;; esac
+  every_address || return 1
   # On a Mac it is localhost (this_host), which opens in the Mac's own browser: not a guess there.
   [ "$(uname -s)" != Darwin ]
 }
@@ -598,7 +617,7 @@ license_words() { # license_words JSON: GET /api/v1/license (open without a sign
   esac
 }
 license_json() { # GET /api/v1/license (open without a sign-in), or nothing when the console doesn't answer
-  curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/api/v1/license" 2>/dev/null || true
+  ask_here 5 /api/v1/license 2>/dev/null || true
 }
 assistant_words() { # assistant_words [MODEL]: the assistant line --status prints (MODEL: assistant_model's answer, read
   # once by whoever calls; without it, read here). The summary of an install, an update and a start prints the same.
@@ -647,7 +666,7 @@ door_rule_line() { # one line while DATADEX_DOOR_RULE puts the Door's strictest 
 }
 status_now() { # --status: a few plain lines first, then each container on a line; --status --full: the compose tool's table
   local health version
-  health="$(curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" 2>/dev/null || true)"
+  health="$(ask_here 5 /health 2>/dev/null || true)"
   printf '\n  Terazu at %s/operator\n' "$(setup_link_base)"
   if [ -z "$health" ]; then
     printf '     Health    : not answering. If it is stopped, ./install.sh --start starts it; ./install.sh --logs control-plane says why.\n'
@@ -944,7 +963,7 @@ EOF
 # repository): loaded or removed by a command inside the running control plane, which asks nothing and says what it
 # did. Never part of an install or an update by itself.
 sample_company() { # sample_company load|remove
-  if ! curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" >/dev/null 2>&1; then
+  if ! ask_here 5 /health >/dev/null 2>&1; then
     die "Terazu isn't running here, and the sample needs it running. Start it with ./install.sh --start, then run this again."
   fi
   # The guide's path goes with it, as this folder has it: the command runs in the control plane and can't tell.
@@ -992,7 +1011,7 @@ EOF
     # A new setup link, by the rule the install's first one follows (setup_link_base); the control plane's own
     # command (setup-link) still works as it did, and says so when an account already exists.
     setup-link)
-      if ! curl -sf -m 5 --noproxy '127.0.0.1,localhost' "http://127.0.0.1:${DATADEX_PORT:-8080}/health" >/dev/null 2>&1; then
+      if ! ask_here 5 /health >/dev/null 2>&1; then
         die "Terazu isn't running here, and a setup link needs it running. Start it with ./install.sh --start, then run this again."
       fi
       _base="$(setup_link_base)"
@@ -1148,13 +1167,10 @@ if ! $COMPOSE $COMPOSE_QUIET $FILES up -d $FORCE_RECREATE; then
 fi
 
 # --- 7. Wait for health -----------------------------------------------------
-url="http://127.0.0.1:${DATADEX_PORT:-8080}/health"
+url="$(here_url)/health"
 log "Waiting for the control plane at ${url} …"
 healthy=0
-for _ in $(seq 1 60); do
-  if curl -sf -m 3 --noproxy '127.0.0.1,localhost' "$url" >/dev/null 2>&1; then healthy=1; break; fi
-  sleep 3
-done
+wait_healthy && healthy=1
 [ "$healthy" -eq 1 ] && log "Control plane healthy." || warn "Control plane not healthy yet. Inspect: $COMPOSE $FILES logs control-plane"
 
 # --- 7b. The first owner's setup link (ROADMAP ruling 61) --------------------

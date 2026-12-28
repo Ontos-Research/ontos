@@ -20,6 +20,8 @@ in the README. Written 5 Dec 2026, brought up to date on 28 Dec 2026.
   on your side and only a yes or no, a number or one of a few labels comes back. While it is off, the assistant is not
   offered it; a change takes effect at your next message.
 - It reads the rules and findings recorded in the workspace. A rule's condition reaches it with stand-ins for its values.
+- **While no table is catalogued** (a new workspace, or one that was reset) a line above the message box says so. **Read N sources**
+  reads which tables and columns there are; an owner, an admin or an editor has the button. You can also ask the assistant to do it.
 
 ## "Only you see this" and values filled in for you
 
@@ -62,15 +64,22 @@ choose the comma, or use **Copy**: otherwise text after a semicolon can land in 
 
 ## Reading an answer
 
-- The answer comes first. What the assistant checked, what it could not check and the SQL are folded under
-  **How I got this**.
+- The answer comes first: its words and its figures, with nothing over them. While the assistant works you see its steps; when the
+  answer is there they fold under it. A step you opened stays open. What it checked, what it could not check and the SQL, in its own
+  words, are under **How I got this**.
+- **A line with a coloured edge right under the answer is a warning about its figures**, and is never folded away: rows a join
+  dropped, rows a total counts more than once, values two tables write differently, values that can mislead a total (different scales,
+  for example), or that a hosted test stand-in was asked in place of your own model.
+- **What needs you comes next**: a request to see data, a phrase to choose a meaning for ("(waits on your choice below)" stands where
+  its figure will be), a rule to confirm.
 - An answer can hold a **chart** of a result (**Show as table** turns it into the table), a **comparison** of two systems
   side by side, and **questions to pick from**: once the answer is finished, choose, then **Send my answers**, which sends your choices as your own
   message.
 - A badge says where the figures come from: **Certified figure** (a Measure a person certified, with its receipt in the
   answer), **Draft figure** (a query the assistant wrote in this chat, which no one has certified) or **Certified and
   draft figures** (both in one answer: only the figures on the receipt are certified).
-- Each step is one line. **Show details** on a query's line opens your rows, what the model got and the query checks.
+- **Show the steps** holds everything the assistant did, in order, one line each. **Show details** on a query's line opens your rows,
+  what the model got, the query checks, and the query and its reply as they were sent.
   "Ran for you only" means the Door refused the query for the model but ran it for you; opened, one sentence says what
   the Door kept from the model, and **Why** shows the Door's own words to the model.
 
@@ -122,7 +131,9 @@ filled in (above).
 ## What it records
 
 The assistant records the rules, findings and accepted queries it learns, and uses them at once. The answer ends with one
-line, such as "Recorded 1 rule and 3 findings", that opens to each with **Edit** and **Remove**. A card asks you to
+line, such as "Recorded 1 rule and 3 findings", that opens to each with **Edit** and **Remove**. A finding can be what one row of a
+table is ("One row per order in orders") or how two tables join: Terazu counted it again itself, or says it is the assistant's own
+count, and nobody has confirmed it. **Remove** takes it back, and it isn't recorded again. A card asks you to
 **Confirm** only a rule that filters on values the assistant isn't given, since Terazu applies such a rule by name once a
 person confirms it. You can also ask the assistant to remove a note: a draft it recorded in the same chat goes at once,
 any other comes to you as a card, **Withdraw it** or **Keep it**. A rule keeps the exact condition you stated, such as a
@@ -139,6 +150,9 @@ set it up. `terazu connect` shows a code and opens the console; check that the p
 and press **Connect**. If someone sent you such a link, press **Refuse**. There is a box for macOS and Linux and one for Windows
 PowerShell. Both make `terazu` work in new windows and say what they changed. A Windows PC needs no Python, no administrator and no
 internet: what is missing comes from your own Terazu.
+
+**Behind your company's web proxy** there is nothing to set: `terazu` goes straight to Terazu first, and through the proxy only when that
+fails. If the address starts with `http` and only the proxy reaches it, `terazu connect` tells you that the proxy can read what passes.
 
 | You type | You get |
 |---|---|
