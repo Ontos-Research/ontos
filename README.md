@@ -300,6 +300,25 @@ To turn it off, blank `ONTOS_ASSISTANT_WORKSPACE` in `.env` and run `./install.s
 Before it can read your data, a person connects a source and allows AI client SQL on it (see
 [`docs/using-terazu.md`](docs/using-terazu.md)), or loads the sample company.
 
+### In a terminal
+
+People who work in a terminal can use the assistant there: `terazu` in a project's folder. The same chat shows in the browser, live.
+Nothing is installed on the server for it. Each person sets up their own machine (Linux, macOS or Windows) from
+**Settings › Workspace › Your terminals**, with files your own Terazu serves. A Windows PC needs no Python, no administrator and no internet
+for it. On Linux and macOS it needs Python 3.9 or later.
+
+- **What a terminal shows:** what the same person sees in the browser, private figures included, marked "Only you see this". An owner can
+  keep those in the browser only: **Settings › Access › Terminals**.
+- **The key of a connection** is in the person's own key store (macOS Keychain, Windows Credential Manager, a Linux desktop's keyring),
+  else in a file only they can open. No store stops every program that runs as that person. So a connection ends after 7 days
+  without use, or 90 days at most, and each read of private figures is on the audit trail with the machine's name.
+- **In `.env`:** `DATADEX_CLI_CONNECT_DAYS` (default and most 90; 0 turns terminals off and ends the ones there are) and
+  `DATADEX_CLI_IDLE_DAYS` (default 7; 0: no such end).
+- **If your company blocks programs in people's own folders** on Windows: allow those signed by the Python Software Foundation, and
+  `terazu.cmd`, in `%LOCALAPPDATA%\Programs\Terazu`.
+
+More: [the assistant's chat](docs/the-assistant-chat.md#in-your-terminal).
+
 ### Claude on Vertex AI
 
 If your organization buys Claude through Google Cloud:
@@ -450,7 +469,7 @@ its database. Copy that `.env` into the new folder, with `tls/`, `siem/`, `googl
 `claude_code_oauth_token` and `docker-compose.override.yml` where you made any, then run
 `./install.sh --update` there.
 
-Updating to 0.3.1: the Objects page opens in seconds after a start or an update, also where Terazu knows thousands of procedures.
+Updating to 0.3.1: the assistant now also runs in a terminal ([In a terminal](#in-a-terminal)). And the Objects page opens in seconds after a start or an update, also where Terazu knows thousands of procedures.
 The first time after this update it still reads your code once more, and shows what it has meanwhile.
 
 Updating to 0.3.0: the assistant can say why two numbers don't match, why a BigQuery or Informatica load failed and whether to run it again, and

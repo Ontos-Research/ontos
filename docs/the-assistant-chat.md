@@ -2,7 +2,7 @@
 
 For a person who uses the Chat where the Terazu assistant is set up: one workspace per install, for editors, admins and
 owners (for a viewer, and in any other workspace, the Chat says why it isn't open there). Setting it up: [The Terazu assistant](../README.md#the-terazu-assistant)
-in the README. Written 5 Dec 2026, brought up to date on 25 Dec 2026.
+in the README. Written 5 Dec 2026, brought up to date on 28 Dec 2026.
 
 ## What the assistant can and cannot see
 
@@ -131,3 +131,59 @@ the card says so: check it before you confirm. When it changes its own unconfirm
 edited. Any other change is a challenge with the condition it proposes; **Use the new one** or **Both are right** confirms
 it. A disagreement raised elsewhere shows no card in your chat: the line under the answer says it is open, and you decide it on
 **Ontology › Learned**.
+
+## In your terminal
+
+The same assistant runs in a project's folder on your own machine. **Settings › Workspace › Your terminals** has the lines that
+set it up. `terazu connect` shows a code and opens the console; check that the page shows the same code and your machine's name,
+and press **Connect**. If someone sent you such a link, press **Refuse**. There is a box for macOS and Linux and one for Windows
+PowerShell. Both make `terazu` work in new windows and say what they changed. A Windows PC needs no Python, no administrator and no
+internet: what is missing comes from your own Terazu.
+
+| You type | You get |
+|---|---|
+| `terazu` | this folder's chat: the latest one, or a new one |
+| `terazu new` | a new chat in this folder |
+| `terazu chats` | your chats, to open one |
+| `terazu update` | the version your Terazu serves, when it is another one |
+| `terazu --plain` | the same chat line by line, without the full screen |
+| `/` | the commands: a new chat, another chat, this one in the browser, how the answer was reached |
+| Ctrl-B | your chats: this folder's, other folders', the browser's |
+| Ctrl-O | an answer's steps |
+| Esc | stops the answer, or leaves a question for later |
+| Ctrl-C | copies what is selected; else clears the box; twice, leaves |
+
+A line with a small arrow opens in place, by a click or with Tab and Enter: the steps with their rows, what was recorded, what you
+let the assistant see, and what waits for your choice (two versions of a note, what a phrase means, a request to see data, a rule).
+In a table the arrows move, Enter shows one row whole, and Ctrl-C copies it for a spreadsheet. The up arrow brings back what this
+chat was asked. Certifying stays in the browser.
+
+The chat takes the whole window and leaves nothing behind in it when you go. Text you select with the mouse is copied. If your
+terminal keeps the mouse to itself, hold Shift (Option on a Mac) while you select.
+
+The chat also shows in the console, under **Folders**, with a dot while a terminal has it open. Only you see it. Go on with it on
+either side: what you ask on one shows on the other.
+
+Values the assistant may not see are filled in on your machine, under **Only you see this**. They are printed only to a terminal:
+when the output goes to a file or to another program, the line says to open the chat. If you let another AI tool run `terazu`,
+that tool's model can read what is shown.
+
+**The key of your connection** is in your system's own store: the macOS Keychain, Windows Credential Manager, or a Linux desktop's
+keyring. On a machine you reach over SSH, and where there is no store, it is in a file only you can open, and `terazu connect` says so. On
+a Mac, macOS asks you when `terazu` starts. Press **Always Allow** to be asked only once, or **Allow** to be asked every
+time, which also stops other programs on that Mac from reading the key unasked. A program that runs as you can still get at it with some effort, above all on Windows and Linux, where the store doesn't
+ask. So the connection ends after 7 days without use, or 90 days at most, and every read is on the audit trail with your machine's name.
+**Settings › Workspace › Your terminals** says when each one ends, and ends it at once. If a connection ended, run `terazu connect`.
+
+**To remove it all:** run `terazu disconnect`, then delete the program and what it keeps.
+
+| | Delete | On your PATH |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\Programs\Terazu` (its Python is in it), `%LOCALAPPDATA%\terazu`, `%USERPROFILE%\.config\terazu` | the entry ending in `Programs\Terazu`, under **Edit environment variables for your account** |
+| macOS | `~/.local/bin/terazu`, `~/Library/Caches/terazu`, `~/.config/terazu` | the line ending in `# terazu` in `~/.zshrc` or `~/.bash_profile` |
+| Linux | `~/.local/bin/terazu`, `~/.cache/terazu`, `~/.config/terazu` | the line ending in `# terazu` in `~/.bashrc` or `~/.zshrc` |
+
+**A workspace owner can turn private figures off in terminals:** **Settings › Access › Terminals**. The chat then still works, and each
+private figure shows in the browser only.
+
+Terazu learns the folder's name and your machine's name, never the full path, and reads none of your files.
